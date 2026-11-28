@@ -7,6 +7,7 @@ import { motion } from "framer-motion";
 import { SERVING_LABELS, dotDate, type TastingEntry } from "@/lib/notes/entryDraft";
 import { EntryProblem, LikeButton, useEntryLike } from "./entryActions";
 import { ReadOnlyStars } from "./ScrapbookView";
+import { NOTE_PHOTO_ENABLED, parsePhotos } from "@/lib/notes/notePhoto";
 
 const PIN_COLORS = ["#c0392b", "#27496d", "#7d3c98", "#1f618d", "#2e4053"];
 
@@ -22,6 +23,8 @@ const Pin = ({ color }: { color: string }) => (
 export const LoungeEntryCard = memo(function LoungeEntryCard({ entry, index, onLiked, sort }: { entry: TastingEntry; index: number; onLiked?: (id: number, liked: boolean) => void; sort?: LoungeSort }) {
   const like = useEntryLike(entry, (liked) => onLiked?.(entry.id, liked));
   const parts: [string, string | null][] = [["향", entry.nose], ["맛", entry.palate], ["여운", entry.finish]];
+  const photos = NOTE_PHOTO_ENABLED ? parsePhotos(entry.photos) : [];
+  const cover = photos[0];
 
   return (
     <motion.article initial={{ opacity: 0, y: -30 }} animate={{ opacity: 1, y: 0 }}
@@ -29,6 +32,13 @@ export const LoungeEntryCard = memo(function LoungeEntryCard({ entry, index, onL
       className="relative h-full">
       <div className="absolute -top-2 left-1/2 z-20 -translate-x-1/2"><Pin color={PIN_COLORS[index % PIN_COLORS.length]} /></div>
       <div className="note-paper font-kyobo flex h-full flex-col p-6 pt-8 text-[#1a1a1a]">
+        {cover && (
+          <div className="relative mb-3">
+            {/* eslint-disable-next-line @next/next/no-img-element -- 서명 주소라 Next 이미지 최적화를 거치지 않는다. 만료되면 숨긴다(상세에서 다시 불러온다). */}
+            <img src={cover.thumbUrl} alt="" loading="lazy" className="aspect-[4/3] w-full rounded-sm object-cover" onError={(e) => { const box = e.currentTarget.parentElement; if (box) box.style.display = "none"; }} />
+            {photos.length > 1 && <span className="absolute right-2 top-2 rounded-full bg-black/60 px-2 py-0.5 text-xs font-bold text-white">사진 {photos.length}장</span>}
+          </div>
+        )}
         <h2 className="font-kyobo mb-3 border-b border-[#1a1a1a]/10 pb-2 text-lg font-bold tracking-tight md:text-xl">{entry.whiskeyName}</h2>
         <div className={`font-kyobo space-y-2 text-base leading-relaxed md:text-lg ${entry.mine ? "" : "line-clamp-3"}`}>
           {parts.map(([name, value]) => value && (

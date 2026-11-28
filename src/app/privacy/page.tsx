@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { PaperPage } from "@/components/PaperPage";
+import { NOTE_PHOTO_ENABLED } from "@/lib/notes/notePhoto";
 
 export const metadata: Metadata = { title: "개인정보처리방침" };
 
@@ -16,6 +17,7 @@ export default function PrivacyPage() {
       <ul className={`${P} list-disc pl-5 space-y-1`}>
         <li><strong>회원가입(필수):</strong> 이메일 주소, 비밀번호(복원할 수 없는 형태로 암호화해 저장), 닉네임 — 본인 확인, 로그인, 계정 관리</li>
         <li><strong>서비스 이용 중 입력:</strong> 추천 요청 조건(기분, 취향, 메모 등), 시음 기록·노트, 좋아요·북마크·신고 — 추천과 기록 기능 제공</li>
+        {NOTE_PHOTO_ENABLED && <li><strong>시음 기록 사진(선택):</strong> 이용자가 올린 사진(기록당 최대 3장) — 시음 기록에 사진 첨부, 공개한 기록은 라운지에 표시. 올릴 때 촬영 위치 등 사진 속 부가 정보는 지우고 크기를 줄여 저장합니다.</li>}
         <li><strong>위스키 정보 알려주기:</strong> 알려준 항목과 내용, 출처 종류·출처 주소, 덧붙인 말, 추가 정보 요청에 대한 답변 — 위스키 정보 확인과 반영</li>
         <li><strong>자동 생성:</strong> 로그인 유지를 위한 세션 쿠키, 서버 접속 기록(호스팅 업체 기록 포함) — 보안과 장애 대응</li>
         <li><strong>자동 생성(일시):</strong> 접속 IP 주소 — 로그인·인증 코드 시도 횟수 제한. 15분~24시간 뒤 자동으로 지워집니다.</li>
@@ -26,6 +28,7 @@ export default function PrivacyPage() {
       <ul className={`${P} list-disc pl-5 space-y-1`}>
         <li>회원 탈퇴 시 이메일·닉네임·비밀번호를 즉시 식별할 수 없는 값으로 바꾸고, 공개했던 글과 노트는 다른 이용자에게 보이지 않게 하며, 확인 중인 정보 제보는 취소합니다.</li>
         <li>시음 기록·노트, 추천 요청과 결과, 피드백, 취향 정보, 좋아요·북마크·신고 등 이용 기록은 부정 이용 방지와 분쟁 대응을 위해 탈퇴일로부터 30일 동안 보관한 뒤 지웁니다. 이 기간에는 서비스에서 열람할 수 없습니다.</li>
+        {NOTE_PHOTO_ENABLED && <li>시음 기록 사진은 이용자가 사진이나 기록을 지우면 바로 지우고, 탈퇴한 경우 다른 이용 기록과 함께 30일 뒤 지웁니다.</li>}
         <li>위스키 정보 제보는 위스키 정보에 반영된 사실 값(도수 등)과 운영자 처리 이력을 남기고, 이용자가 쓴 내용·덧붙인 말·출처 주소·답변은 탈퇴 30일 뒤 함께 지웁니다.</li>
         <li>필수 동의(만 19세 이상 확인 포함) 일시와 약관 버전은 동의 증빙을 위해 식별 정보를 지운 계정 기록과 함께 보관합니다.</li>
         <li>이메일 인증 코드는 5분, 인증 완료 표시는 30분 뒤 자동으로 지워집니다.</li>
@@ -39,6 +42,7 @@ export default function PrivacyPage() {
         <li><strong>Google (검색 API):</strong> 추천된 위스키·칵테일 이름 — 사진 검색</li>
         <li><strong>Resend:</strong> 이메일 주소 — 인증 코드 메일 발송</li>
         <li><strong>Vercel, Railway:</strong> 화면·서버·데이터베이스 호스팅</li>
+        {NOTE_PHOTO_ENABLED && <li><strong>Cloudflare (R2):</strong> 시음 기록 사진 — 사진 파일 보관(비공개 저장소, 짧은 기한의 주소로만 표시)</li>}
         <li><strong>Slack:</strong> 서버 오류 알림(개인정보를 담지 않는 오류 번호만 전송)</li>
       </ul>
 

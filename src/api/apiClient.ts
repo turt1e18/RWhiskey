@@ -34,7 +34,8 @@ async function apiClient<T>(endpoint: string, options: RequestInit & { timeoutMs
   const url = endpoint.startsWith('http') ? endpoint : `${BASE_URL}${endpoint}`;
   
   const headers = new Headers(options.headers);
-  if (!headers.has('Content-Type')) {
+  // FormData(사진 업로드)는 브라우저가 경계값을 붙인 multipart 헤더를 직접 정한다.
+  if (!headers.has('Content-Type') && !(options.body instanceof FormData)) {
     headers.set('Content-Type', 'application/json');
   }
 

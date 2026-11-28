@@ -1,4 +1,5 @@
 import apiClient, { ApiResponseError } from "./apiClient";
+import type { NotePhoto } from "@/lib/notes/notePhoto";
 import { entryFailure, type EntryAction, type EntryStatus, type ReportReason, type SaveFailure, type TastingLikePage, type TastingEntry, type TastingEntryPage, type TastingEntryRequest } from "@/lib/notes/entryDraft";
 
 const base = "/api/tasting-entries";
@@ -25,9 +26,25 @@ export const tastingEntryApi = {
   /** 내가 좋아요한 글(최근 순). */
   likes: (cursor: string | null) =>
     apiClient<TastingLikePage>(cursor ? `${base}/likes?${new URLSearchParams({ cursor })}` : `${base}/likes`, { method: "GET", timeoutMs }),
+  /** 사진 한 장(브라우저가 줄인 JPEG). 사진 처리 시간이 있어 시간 제한을 넉넉히 둔다. */
+  uploadPhoto: (id: number, jpeg: Blob) => {
+    const form = new FormData();
+    form.append("file", jpeg, "photo.jpg");
+    return apiClient<NotePhoto>(`${base}/${id}/photos`, { method: "POST", body: form, timeoutMs: 45_000 });
+  },
+  removePhoto: (id: number, photoId: string) => apiClient<null>(`${base}/${id}/photos/${photoId}`, { method: "DELETE", emptyBodyAsNull: true, timeoutMs }),
+  reorderPhotos: (id: number, photoIds: string[]) =>
+    apiClient<NotePhoto[]>(`${base}/${id}/photos/order`, { method: "PUT", body: JSON.stringify({ photoIds }), timeoutMs }),
   report: (id: number, reason: ReportReason) =>
     apiClient<null>(`${base}/${id}/report`, { method: "POST", body: JSON.stringify({ reason }), emptyBodyAsNull: true, timeoutMs }),
 };
+
+/** 사진 요청 실패의 상태 코드와 서버 코드. 연결 실패는 status null. */
+export function photoErrorParts(error: unknown): { status: number | null; code: string | null } {
+  if (!(error instanceof ApiResponseError)) return { status: null, code: null };
+  const code = typeof error.data === "object" && error.data !== null && "code" in error.data ? String((error.data as { code: unknown }).code) : null;
+  return { status: error.status, code };
+}
 
 export function describeEntryError(error: unknown, action: EntryAction): SaveFailure {
   if (!(error instanceof ApiResponseError)) return entryFailure(null, null, action);

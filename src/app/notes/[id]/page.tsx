@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { CheckCircle2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { ApiResponseError } from "@/api/apiClient";
 import { describeEntryError, tastingEntryApi } from "@/api/tastingEntryApi";
 import { SERVING_LABELS, dotDate, draftFromEntry, entryFailure, type EntryDraft, type TastingEntry } from "@/lib/notes/entryDraft";
@@ -12,6 +12,8 @@ import { EntryLeaf } from "../_components/EntryLeaf";
 import { Spinner } from "../_components/Spinner";
 import { RecommendationNote } from "../_components/RecommendationNote";
 import { NoteForm } from "../_components/NoteForm";
+import { PhotoGallery, PhotoManager } from "../_components/NotePhotos";
+import { NOTE_PHOTO_ENABLED, parsePhotos, type NotePhoto } from "@/lib/notes/notePhoto";
 
 function Row({ name, value }: { name: string; value: string | null }) {
   return value ? <div className="mt-4"><dt className="text-xs font-bold tracking-widest text-[#3e2616]/70">{name}</dt><dd className="mt-1 whitespace-pre-wrap break-words leading-7">{value}</dd></div> : null;
@@ -30,6 +32,21 @@ export default function NoteDetailPage() {
   const [notFound, setNotFound] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
   const [preview, setPreview] = useState<EntryDraft | null>(null);
+  // 새 기록을 저장한 뒤 사진 일부를 못 올렸으면 몇 장인지(와 하루 한도 때문인지) 받아 온다. 한 번 읽고 주소에서 지운다.
+  const search = useSearchParams();
+  const [photoNotice, setPhotoNotice] = useState(() => {
+    const failed = Number(search.get("photoFailed") ?? 0);
+    return failed > 0 ? { failed, daily: search.get("reason") === "daily" } : null;
+  });
+  useEffect(() => { if (photoNotice && id !== null && search.get("photoFailed")) router.replace(`/notes/${id}`, { scroll: false }); }, [photoNotice, id, router, search]);
+  const photos = useMemo(() => parsePhotos(entry?.photos), [entry]);
+  // 사진을 다시 올리면 실패 안내는 더 필요 없다.
+  const setPhotos = useCallback((next: NotePhoto[]) => {
+    setEntry((current) => {
+      if (current && next.length > parsePhotos(current.photos).length) setPhotoNotice(null);
+      return current && { ...current, photos: next };
+    });
+  }, []);
   // 저장 안내는 잠깐 보였다가 사라진다.
   useEffect(() => { if (!justSaved) return; const timer = setTimeout(() => setJustSaved(false), 8000); return () => clearTimeout(timer); }, [justSaved]);
 
@@ -57,7 +74,10 @@ export default function NoteDetailPage() {
   }
 
   return (
-    <NoteShell title={entry?.whiskeyName ?? "시음 기록"} back={{ href: "/notes/entries", label: "← 시음 기록" }} leftPaper left={entry ? <EntryLeaf paper draft={editing && preview ? preview : draftFromEntry(entry, String(entry.id))} extra={entry.source?.kind === "AI_OPERATION" ? <RecommendationNote paper operationId={entry.source.ref} /> : undefined} /> : <div aria-hidden className="h-full" />}>
+    <NoteShell title={entry?.whiskeyName ?? "시음 기록"} back={{ href: "/notes/entries", label: "← 시음 기록" }} leftPaper left={entry ? <EntryLeaf paper draft={editing && preview ? preview : draftFromEntry(entry, String(entry.id))} extra={entry.source?.kind === "AI_OPERATION" ? <RecommendationNote paper operationId={entry.source.ref} /> : undefined}
+        photo={!NOTE_PHOTO_ENABLED ? undefined : entry.mine
+          ? <PhotoManager entryId={entry.id} name={entry.whiskeyName} photos={photos} onPhotos={setPhotos} onExpired={() => void load()} publicNote={entry.visibility === "PUBLIC"} />
+          : <div className="mt-4"><PhotoGallery photos={photos} name={entry.whiskeyName} onExpired={() => void load()} /></div>} /> : <div aria-hidden className="h-full" />}>
       {!ready ? <p role="status" className="mt-6 text-sm">불러오는 중…</p> : uid === null ? <LoginNeeded /> : (
         <>
           {busy && !entry && <Spinner label="기록을 불러오고 있어요" />}
@@ -84,6 +104,13 @@ export default function NoteDetailPage() {
                     <span className="text-[#3e2616]/80">{entry.visibility === "PUBLIC" ? "라운지에도 공개돼 있어요. 언제든 수정할 수 있어요." : "나만 볼 수 있어요. 언제든 수정할 수 있어요."}</span>
                   </p>
                 </div>
+              )}
+              {photoNotice && NOTE_PHOTO_ENABLED && (
+                <p role="alert" className="mt-3 rounded border border-[#a8201a]/50 bg-[#a8201a]/10 p-3 text-sm leading-6">
+                  {photoNotice.daily
+                    ? `기록은 저장했지만 오늘 올릴 수 있는 사진을 모두 써서 ${photoNotice.failed}장은 올리지 못했어요. 내일 사진 칸에서 다시 골라 주세요.`
+                    : `기록은 저장했지만 사진 ${photoNotice.failed}장은 올리지 못했어요. 사진 칸의 '사진 추가'로 다시 골라 주세요.`}
+                </p>
               )}
               {entry.hidden && <p role="status" className="mt-3 rounded border border-[#4a3728]/40 p-3 text-sm leading-6">운영 검토로 라운지에서 숨겨졌어요. 나에게만 보여요.</p>}
               <dl>

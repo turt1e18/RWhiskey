@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { PaperPage } from "@/components/PaperPage";
+import { NOTE_PHOTO_ENABLED } from "@/lib/notes/notePhoto";
 
 export const metadata: Metadata = { title: "이용약관" };
 
@@ -24,6 +25,7 @@ export default function TermsPage() {
 
       <h2 className={H}>5. 이용자가 올린 글</h2>
       <p className={P}>라운지에 공개한 글은 다른 이용자에게 작성자 이름 없이 보입니다. 타인의 권리를 침해하거나 법령에 어긋나는 글은 신고에 따라 숨기거나 지울 수 있습니다.</p>
+      {NOTE_PHOTO_ENABLED && <p className={`${P} mt-2`}>사진은 직접 찍었거나 올릴 권리가 있는 것만 올려 주세요. 다른 사람의 얼굴·개인정보가 드러나거나 저작권을 침해하는 사진, 부적절한 사진은 신고에 따라 숨기거나 지울 수 있습니다.</p>}
 
       <h2 className={H}>6. 서비스 변경과 중단</h2>
       <p className={P}>서비스 내용은 바뀌거나 중단될 수 있으며, 중요한 변경은 서비스 화면으로 미리 알립니다.</p>

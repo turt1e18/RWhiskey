@@ -1,14 +1,16 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { tastingEntryApi } from "@/api/tastingEntryApi";
-import { emptyDraft, parseSource, type EntryDraft } from "@/lib/notes/entryDraft";
+import { photoErrorParts, tastingEntryApi } from "@/api/tastingEntryApi";
+import { emptyDraft, parseSource, type EntryDraft, type TastingEntry } from "@/lib/notes/entryDraft";
 import { LoginNeeded, NoteShell, useNoteUser } from "../_components/NoteShell";
 import { EntryLeaf } from "../_components/EntryLeaf";
 import { RecommendationNote } from "../_components/RecommendationNote";
 import { Spinner } from "../_components/Spinner";
 import { NoteForm } from "../_components/NoteForm";
+import { PhotoManager, type PendingPhoto } from "../_components/NotePhotos";
+import { NOTE_PHOTO_ENABLED } from "@/lib/notes/notePhoto";
 
 function NewNote() {
   const router = useRouter();
@@ -22,6 +24,25 @@ function NewNote() {
   const [preview, setPreview] = useState<EntryDraft>(initial);
   // 추천 하나에는 기록을 한 번만 쓴다. 이미 쓴 기록이 있으면 새 양식 대신 그 기록으로 간다.
   const [checking, setChecking] = useState(Boolean(source));
+  // 저장 전에 골라 둔 사진. 기록이 저장되면 차례로 올리고 상세 화면으로 간다.
+  const [pending, setPending] = useState<PendingPhoto[]>([]);
+  const [uploading, setUploading] = useState<string | null>(null);
+  const pendingRef = useRef(pending);
+  pendingRef.current = pending;
+  useEffect(() => () => pendingRef.current.forEach((p) => URL.revokeObjectURL(p.url)), []);
+
+  async function afterSave(entry: TastingEntry) {
+    const list = pendingRef.current;
+    let failed = 0;
+    let daily = false;
+    for (const [i, photo] of list.entries()) {
+      setUploading(`사진을 올리고 있어요 (${i + 1}/${list.length})`);
+      try { await tastingEntryApi.uploadPhoto(entry.id, photo.blob); }
+      catch (error) { failed++; if (photoErrorParts(error).code === "PHOTO_DAILY_LIMIT") daily = true; }
+    }
+    // 기록은 이미 저장됐다. 못 올린 사진은 상세 화면에서 이유와 함께 알린다.
+    router.replace(failed ? `/notes/${entry.id}?photoFailed=${failed}${daily ? "&reason=daily" : ""}` : `/notes/${entry.id}`);
+  }
   useEffect(() => {
     if (!ready || uid === null) return;
     if (!source) { setChecking(false); return; }
@@ -35,12 +56,13 @@ function NewNote() {
   }, [ready, uid, source, router]);
 
   return (
-    <NoteShell title={source ? "마신 뒤 남기는 기록" : "새 시음 기록"} back={{ href: "/notes/entries", label: "← 시음 기록" }} leftPaper left={<EntryLeaf paper draft={source && !preview.whiskeyName ? { ...preview, whiskeyName: "추천받은 위스키" } : preview} extra={source?.kind === "AI_OPERATION" ? <RecommendationNote paper operationId={source.ref} /> : undefined} />}>
-      {!ready ? <p role="status" className="mt-6 text-sm">불러오는 중…</p> : uid === null ? <LoginNeeded /> : checking ? <Spinner label="이미 쓴 기록이 있는지 보고 있어요" /> : (
+    <NoteShell title={source ? "마신 뒤 남기는 기록" : "새 시음 기록"} back={{ href: "/notes/entries", label: "← 시음 기록" }} leftPaper left={<EntryLeaf paper draft={source && !preview.whiskeyName ? { ...preview, whiskeyName: "추천받은 위스키" } : preview} extra={source?.kind === "AI_OPERATION" ? <RecommendationNote paper operationId={source.ref} /> : undefined}
+        photo={NOTE_PHOTO_ENABLED && uid !== null && !checking && !uploading ? <PhotoManager entryId={null} name={preview.whiskeyName.trim() || "새 기록"} pending={pending} onPending={setPending} /> : undefined} />}>
+      {!ready ? <p role="status" className="mt-6 text-sm">불러오는 중…</p> : uid === null ? <LoginNeeded /> : checking ? <Spinner label="이미 쓴 기록이 있는지 보고 있어요" /> : uploading ? <Spinner label={uploading} /> : (
         <>
           {source && <p className="mt-3 text-sm leading-6 text-[#3e2616]/80">추천받은 위스키의 이름은 자동으로 채워져요.</p>}
           <NoteForm uid={uid} scope={scope} initial={initial} nameLocked={Boolean(source)} source={source} onPreview={setPreview}
-            onSaved={(entry) => router.replace(`/notes/${entry.id}`)} onCancel={() => router.push("/notes/entries")} />
+            onSaved={(entry) => { if (pendingRef.current.length) void afterSave(entry); else router.replace(`/notes/${entry.id}`); }} onCancel={() => router.push("/notes/entries")} />
         </>
       )}
     </NoteShell>
