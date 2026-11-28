@@ -30,6 +30,8 @@ export interface TastingEntry {
   hidden: boolean;
   createdAt: string;
   updatedAt: string;
+  /** 사진(최대 3장). 주소는 10분짜리 서명 주소라 만료되면 다시 불러온다. 사진 기능이 꺼진 서버는 보내지 않는다. */
+  photos?: unknown;
 }
 export interface TastingEntryPage { items: TastingEntry[]; nextCursor: string | null }
 
@@ -37,10 +39,11 @@ export interface TastingEntryPage { items: TastingEntry[]; nextCursor: string | 
 export interface TastingLikeItem { entryId: number; likedAt: string; available: boolean; entry: TastingEntry | null }
 export interface TastingLikePage { items: TastingLikeItem[]; nextCursor: string | null }
 
-export type ReportReason = "SPAM" | "INAPPROPRIATE" | "COPYRIGHT" | "PERSONAL_INFO" | "OTHER";
+export type ReportReason = "SPAM" | "INAPPROPRIATE" | "INAPPROPRIATE_PHOTO" | "COPYRIGHT" | "PERSONAL_INFO" | "OTHER";
 export const REPORT_REASONS: { key: ReportReason; label: string }[] = [
   { key: "SPAM", label: "광고·스팸이에요" },
   { key: "INAPPROPRIATE", label: "불쾌하거나 부적절해요" },
+  { key: "INAPPROPRIATE_PHOTO", label: "사진이 부적절해요" },
   { key: "COPYRIGHT", label: "다른 사람의 글을 그대로 옮긴 것 같아요" },
   { key: "PERSONAL_INFO", label: "개인정보가 들어 있어요" },
   { key: "OTHER", label: "그 밖의 문제예요" },

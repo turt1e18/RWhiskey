@@ -82,7 +82,7 @@ test('좋아요·신고 실패 안내는 글이 사라진 경우와 내 글을 �
   assert.match(entryFailure(400, 'CANNOT_LIKE_OWN', 'like').message, /내가 쓴 글/);
   assert.match(entryFailure(500, null, 'report').message, /신고를 보내지 못했어요/);
   for (const status of [null, 401, 500]) assert.doesNotMatch(entryFailure(status, null, 'report').message, /보관/);
-  assert.deepEqual(REPORT_REASONS.map((item) => item.key), ['SPAM', 'INAPPROPRIATE', 'COPYRIGHT', 'PERSONAL_INFO', 'OTHER']);
+  assert.deepEqual(REPORT_REASONS.map((item) => item.key), ['SPAM', 'INAPPROPRIATE', 'INAPPROPRIATE_PHOTO', 'COPYRIGHT', 'PERSONAL_INFO', 'OTHER']);
 });
 
 test('같은 추천으로 이미 쓴 기록이 있으면 시음 기록에서 열라고 안내한다', () => {

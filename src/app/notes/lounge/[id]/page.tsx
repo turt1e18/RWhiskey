@@ -9,6 +9,8 @@ import { SERVING_LABELS, dotDate, entryFailure, type SaveFailure, type TastingEn
 import { EntryProblem, LikeButton, ReportControl, ReportPanel, useEntryActions, useEntryLike } from "../../_components/entryActions";
 import { BackPill, FOCUS, LoginNeeded, NoteNav, useNoteUser } from "../../_components/NoteShell";
 import { ReadOnlyStars } from "../../_components/ScrapbookView";
+import { PhotoGallery } from "../../_components/NotePhotos";
+import { NOTE_PHOTO_ENABLED, parsePhotos } from "@/lib/notes/notePhoto";
 
 const note = "mx-auto mb-6 max-w-xl rounded-xl bg-black/50 px-6 py-4 text-center text-[#fdfbf7] shadow-lg backdrop-blur-sm";
 
@@ -22,7 +24,7 @@ function Field({ label, text }: { label: string; text: string | null }) {
 }
 
 /** 글이 도착한 뒤에만 그린다. 좋아요·저장·신고 상태가 이 글 기준으로 시작한다. */
-function Detail({ entry }: { entry: TastingEntry }) {
+function Detail({ entry, onExpired }: { entry: TastingEntry; onExpired: () => void }) {
   const actions = useEntryActions(entry);
   const like = useEntryLike(entry);
   const empty = !entry.nose && !entry.palate && !entry.finish && !entry.memo;
@@ -35,6 +37,7 @@ function Detail({ entry }: { entry: TastingEntry }) {
           {entry.mine && "내가 쓴 글 · "}{entry.publishedAt ? `${dotDate(entry.publishedAt)} 공개` : entry.mine && "나만 보기"}{entry.tastedOn && ` · ${dotDate(entry.tastedOn)} 마심`}{entry.serving && ` · ${SERVING_LABELS[entry.serving]}`}
         </p>
       </header>
+      {NOTE_PHOTO_ENABLED && <div className="mb-5"><PhotoGallery photos={parsePhotos(entry.photos)} name={entry.whiskeyName} onExpired={onExpired} /></div>}
       <div className="space-y-5">
         <Field label="향 (Nose)" text={entry.nose} />
         <Field label="맛 (Palate)" text={entry.palate} />
@@ -98,7 +101,7 @@ export default function LoungeEntryPage() {
                   <Link href="/notes/lounge" className="inline-flex min-h-11 items-center font-bold underline underline-offset-4">라운지로 돌아가기</Link>
                 </div>
               )}
-              {entry && <Detail key={entry.id} entry={entry} />}
+              {entry && <Detail key={entry.id} entry={entry} onExpired={() => void load()} />}
             </>
           )}
         </main>

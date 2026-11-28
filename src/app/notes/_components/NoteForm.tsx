@@ -8,6 +8,7 @@ import {
   LIMITS, SERVING_LABELS, clearDraft, draftKey, draftProblem, loadDraft, sameDraft, saveDraft, toRequest,
   type EntryDraft, type EntryServing, type EntrySource, type TastingEntry,
 } from "@/lib/notes/entryDraft";
+import { NOTE_PHOTO_ENABLED } from "@/lib/notes/notePhoto";
 
 interface Props {
   uid: number;
@@ -228,8 +229,8 @@ export function NoteForm({ uid, scope, initial, entryId, nameLocked = false, sou
               </label>
               <p id="note-public-hint" className="mt-1 text-xs leading-5 text-[#3e2616]/70">
                 {draft.visibility === "PUBLIC"
-                  ? "공개 전에 메모를 한 번 더 읽어 주세요. 함께 마신 사람, 가게 이름, 연락처처럼 나를 알아볼 수 있는 내용은 지워 주세요. 언제든 수정에서 비공개로 바꿀 수 있고, 다시 공개하면 공개한 날짜가 새로 정해져요."
-                  : "공개하면 위스키 이름, 마신 날, 마시는 방법, 메모, 향·맛·여운, 점수가 시음 노트 라운지에 보여요. 글쓴이 이름은 보이지 않아요. 체크하지 않으면 나만 볼 수 있어요."}
+                  ? `공개 전에 메모${NOTE_PHOTO_ENABLED ? "와 사진" : ""}을 한 번 더 확인해 주세요. 함께 마신 사람, 가게 이름, 연락처${NOTE_PHOTO_ENABLED ? ", 사진 속 얼굴·영수증" : ""}처럼 나를 알아볼 수 있는 내용은 지워 주세요. 언제든 수정에서 비공개로 바꿀 수 있고, 다시 공개하면 공개한 날짜가 새로 정해져요.`
+                  : `공개하면 위스키 이름, 마신 날, 마시는 방법, 메모, 향·맛·여운, 점수${NOTE_PHOTO_ENABLED ? ", 사진이" : "가"} 시음 노트 라운지에 보여요. 글쓴이 이름은 보이지 않아요. 체크하지 않으면 나만 볼 수 있어요.`}
               </p>
             </div>
           </>
