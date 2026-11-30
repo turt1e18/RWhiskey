@@ -213,6 +213,8 @@ export async function POST(req: Request) {
   const body = await req.json();
   const data = body.data;
   const type = body.type;
+  // 메모의 줄바꿈으로 프롬프트 구역을 흉내 내지 못하게 한 줄로 만든다(SEC-009, 형식 검증은 가드가 한다).
+  if (type == 1 && typeof data?.currentMood === "string") data.currentMood = data.currentMood.replace(/\s+/g, " ").trim();
   const rich = body.rich;
 
   try {
