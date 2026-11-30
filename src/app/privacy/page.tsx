@@ -4,14 +4,14 @@ import { NOTE_PHOTO_ENABLED } from "@/lib/notes/notePhoto";
 
 export const metadata: Metadata = { title: "개인정보처리방침" };
 
-// shortcut: 코드에서 확인한 실제 처리 기준의 초안이다. 운영 공개 전 법적 검토와 시행일·문의처 확정이 필요하다.
+// shortcut: 코드에서 확인한 실제 처리 기준으로 쓴 문안이다. 법적 검토는 받지 않았다.
 const H = "font-serif text-base font-bold mt-6 mb-2";
 const P = "text-sm leading-relaxed";
 
 export default function PrivacyPage() {
   return (
     <PaperPage title="개인정보처리방침" wide>
-      <p className={P}>데일리 바텐더(R-Whiskey, 이하 &lsquo;서비스&rsquo;)는 이용자의 개인정보를 아래와 같이 처리합니다.</p>
+      <p className={P}>데일리 바텐더(R-Whiskey, 이하 &lsquo;서비스&rsquo;)를 운영하는 운영자 박성환(이하 &lsquo;turt1e18&rsquo;)은 이용자의 개인정보를 아래와 같이 처리합니다.</p>
 
       <h2 className={H}>1. 수집하는 항목과 목적</h2>
       <ul className={`${P} list-disc pl-5 space-y-1`}>
@@ -53,7 +53,11 @@ export default function PrivacyPage() {
       <p className={P}>비밀번호 암호화 저장, 전송 구간 암호화(HTTPS), 로그인·인증 시도 횟수 제한, 비밀번호 변경 시 다른 기기 로그아웃을 적용합니다.</p>
 
       <h2 className={H}>6. 문의처와 시행일</h2>
-      <p className={P}>개인정보 보호 책임자와 문의처, 시행일은 검토 후 확정해 이곳에 적습니다.</p>
+      <ul className={`${P} list-disc pl-5 space-y-1`}>
+        <li><strong>개인정보 보호 책임자:</strong> 운영자 박성환(turt1e18)</li>
+        <li><strong>문의처:</strong> <a href="mailto:parksh1811@gmail.com" className="underline">parksh1811@gmail.com</a></li>
+        <li><strong>시행일:</strong> 2026년 12월 1일</li>
+      </ul>
     </PaperPage>
   );
 }
