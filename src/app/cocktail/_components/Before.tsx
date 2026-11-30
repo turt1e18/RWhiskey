@@ -369,6 +369,7 @@ export default function BeforeScreen(props: BeforeScreenProps) {
                         type="text"
                         value={customBottle}
                         onChange={(e) => setCustomBottle(e.target.value)}
+                        maxLength={80}
                         aria-label="기주로 쓸 보틀명"
                         placeholder="기주로 선택할 명확한 보틀명을 입력해주세요."
                         className="w-full bg-transparent border-b border-dashed border-[#4a3728]/45 px-0 py-1 text-xs text-stone-800 outline-none placeholder:text-stone-400 font-sans"
@@ -466,6 +467,7 @@ export default function BeforeScreen(props: BeforeScreenProps) {
                     type="text"
                     value={dislikeInput}
                     onChange={(e) => setDislikeInput(e.target.value)}
+                    maxLength={40}
                     onKeyDown={addCustomDislike}
                     aria-label="그 외 기피 재료 직접 입력"
                     placeholder="그 외 기피하는 재료가 있다면 입력 후 엔터..."

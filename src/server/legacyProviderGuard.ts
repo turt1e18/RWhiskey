@@ -1,6 +1,7 @@
 import "server-only";
 import { NextResponse } from "next/server";
 import { isSameOriginRequest } from './requestOrigin';
+import { validLegacyPromptInput } from "./legacyPromptInput";
 
 export class LegacyProviderFailure extends Error {
   constructor(public readonly code: string, public readonly status: number) { super(code); }
@@ -73,6 +74,7 @@ export async function authorizeLegacyProvider(req: Request, purpose: "GEMINI" | 
     } else if (!input.data || typeof input.data !== "object" || Array.isArray(input.data)) {
       throw new LegacyProviderFailure("INVALID_REQUEST_BODY", 400);
     }
+    if (purpose === "GEMINI" && !validLegacyPromptInput(input)) throw new LegacyProviderFailure("INVALID_REQUEST_BODY", 400);
     const response = await fetch(base.replace(/\/$/, "") + "/api/recommendations/legacy/admission",
       { method: "POST", headers, body: JSON.stringify({ purpose }), signal: timer.signal, cache: "no-store", redirect: "error" });
     if (!response.ok) {
