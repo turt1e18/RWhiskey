@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+
+const SLOW_NOTICE_MS = 10_000;
 import { createPortal } from "react-dom";
 import WhiskeyLoader from "@/components/WhiskeyLoader";
 
@@ -10,6 +12,15 @@ export default function WhiskeyLoadingOverlay({ active, messages }: {
 }) {
   const overlayRef = useRef<HTMLDivElement>(null);
   const descriptionId = useId();
+  const [slow, setSlow] = useState(false);
+
+  // AI 응답이 길어지면(최대 약 40초) 멈춘 것이 아님을 알린다.
+  useEffect(() => {
+    setSlow(false);
+    if (!active) return;
+    const timer = setTimeout(() => setSlow(true), SLOW_NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [active]);
 
   useEffect(() => {
     if (!active || !overlayRef.current) return;
@@ -45,6 +56,9 @@ export default function WhiskeyLoadingOverlay({ active, messages }: {
       <div className="m-auto w-full max-w-sm shrink-0 px-4 py-6 text-center text-stone-100">
         <p id={descriptionId} className="text-sm leading-6">주문에 맞는 한 잔을 준비하고 있어요</p>
         <WhiskeyLoader messages={messages} />
+        <p aria-live="polite" className="text-xs leading-5 text-stone-300">
+          {slow ? "평소보다 오래 걸리고 있어요. 길게는 40초쯤 걸릴 수 있으니 이 화면을 그대로 두세요." : ""}
+        </p>
       </div>
     </div>,
     document.body,

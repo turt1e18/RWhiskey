@@ -25,7 +25,9 @@ export const whiskeyV3Api = {
   informationReport: (id:string,input:InformationReportInput) => apiClient<InformationReportReceipt>(`/api/recommendations/v3/ai-suggestions/${encodeURIComponent(id)}/information-reports`,{method:'POST',body:JSON.stringify(input),timeoutMs:10_000}),
   suggest: (request:V3Request,key:string) => apiClient<V3Response>('/api/recommendations/v3/ai-suggestions', {
     method:'POST',headers:{'Idempotency-Key':key,
-      ...(process.env.NODE_ENV === 'development' ? {'X-Whiskey-Debug-Candidates':'true'} : {})},body:JSON.stringify(request),timeoutMs:25_000,
+      ...(process.env.NODE_ENV === 'development' ? {'X-Whiskey-Debug-Candidates':'true'} : {})},body:JSON.stringify(request),
+    // BE 접수 대기 10초 + 처리 마감 34초보다 길게: 먼저 끊으면 화면은 실패인데 BE는 끝까지 처리한다.
+    timeoutMs:46_000,
   }),
   byId: (id:string) => apiClient<V3Response>(`/api/recommendations/v3/operations/${encodeURIComponent(id)}`,{method:'GET'}),
   aiHistory: () => apiClient<V3Response[]>('/api/recommendations/v3/ai-suggestions',{method:'GET'}),
