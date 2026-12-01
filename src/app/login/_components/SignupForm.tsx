@@ -1,7 +1,9 @@
 "use client"
 
 import { useState } from "react"
+import { RESEND_COOLDOWN_SEC, useCountdown } from "@/lib/useCountdown"
 import { authApi } from "@/api/whiskeyApi"
+import { toast } from "sonner"
 
 interface SignupFormProps {
   onBack: () => void
@@ -17,15 +19,28 @@ export default function SignupForm({ onBack }: SignupFormProps) {
   const [isSendingCode, setIsSendingCode] = useState(false)
   const [isVerifyingCode, setIsVerifyingCode] = useState(false)
   
-  const [isCodeSent, setIsCodeSent] = useState(false)
+  // 마지막으로 코드를 보낸 주소. 코드칸·재발송 대기는 이 주소에만 해당한다(BE 재발송 제한도 주소별).
+  const [sentEmail, setSentEmail] = useState("")
   const [isEmailVerified, setIsEmailVerified] = useState(false)
   
   const [isAgreedRequired, setIsAgreedRequired] = useState(false)
+  const [isAdult, setIsAdult] = useState(false)
   const [isAgreedOptional, setIsAgreedOptional] = useState(false)
   const [isAllAgreed, setIsAllAgreed] = useState(false)
   
   const [error, setError] = useState("")
+  const [resendLeft, startResendWait] = useCountdown()
   const [success, setSuccess] = useState(false)
+
+  const isCodeSent = sentEmail !== "" && email === sentEmail
+  const isWaiting = resendLeft > 0 && isCodeSent
+
+  // 이메일을 고치면 이전 주소의 코드 입력·오류를 지운다(인증 완료 뒤에는 칸이 잠겨 있다)
+  const handleEmailChange = (value: string) => {
+    setEmail(value)
+    setVerificationCode("")
+    setError("")
+  }
 
   // 이메일 인증 코드 발송
   const handleSendCode = async () => {
@@ -36,9 +51,15 @@ export default function SignupForm({ onBack }: SignupFormProps) {
     setError("")
     setIsSendingCode(true)
     try {
-      await authApi.sendVerificationCode(email)
-      setIsCodeSent(true)
-      alert("인증 코드가 발송되었습니다.")
+      const res = await authApi.sendVerificationCode(email)
+      // 메일 발송 실패는 200 + success=false 로 온다
+      if (!res.success) {
+        setError("코드 발송에 실패했습니다. 잠시 후 다시 시도해 주세요.")
+        return
+      }
+      setSentEmail(email)
+      startResendWait(RESEND_COOLDOWN_SEC)
+      toast.success("인증 코드를 보냈어요. 메일함을 확인해 주세요.")
     } catch (err: any) {
       setError(err.message || "코드 발송에 실패했습니다.")
     } finally {
@@ -58,7 +79,7 @@ export default function SignupForm({ onBack }: SignupFormProps) {
       const response = await authApi.verifyCode(email, verificationCode)
       if (response.success) {
         setIsEmailVerified(true)
-        alert("이메일 인증이 완료되었습니다.")
+        toast.success("이메일 인증을 마쳤어요.")
       } else {
         setError(response.message || "인증 코드가 일치하지 않습니다.")
       }
@@ -72,21 +93,25 @@ export default function SignupForm({ onBack }: SignupFormProps) {
   // 전체 동의 핸들러
   const handleAllAgree = (checked: boolean) => {
     setIsAllAgreed(checked)
+    setIsAdult(checked)
     setIsAgreedRequired(checked)
     setIsAgreedOptional(checked)
   }
 
-  // 개별 동의 핸들러
+  // 개별 동의 핸들러: 세 칸이 모두 체크되면 전체 동의도 체크된다
+  const handleAdult = (checked: boolean) => {
+    setIsAdult(checked)
+    setIsAllAgreed(checked && isAgreedRequired && isAgreedOptional)
+  }
+
   const handleRequiredAgree = (checked: boolean) => {
     setIsAgreedRequired(checked)
-    if (!checked) setIsAllAgreed(false)
-    if (checked && isAgreedOptional) setIsAllAgreed(true)
+    setIsAllAgreed(checked && isAdult && isAgreedOptional)
   }
 
   const handleOptionalAgree = (checked: boolean) => {
     setIsAgreedOptional(checked)
-    if (!checked) setIsAllAgreed(false)
-    if (checked && isAgreedRequired) setIsAllAgreed(true)
+    setIsAllAgreed(checked && isAdult && isAgreedRequired)
   }
 
   const handleSignup = async (e: React.FormEvent) => {
@@ -94,6 +119,11 @@ export default function SignupForm({ onBack }: SignupFormProps) {
     
     if (!isEmailVerified) {
       setError("이메일 인증을 먼저 완료해주세요.")
+      return
+    }
+
+    if (!isAdult) {
+      setError("만 19세 이상만 가입할 수 있어요. 해당하면 확인 칸을 체크해 주세요.")
       return
     }
 
@@ -106,7 +136,7 @@ export default function SignupForm({ onBack }: SignupFormProps) {
     setError("")
 
     try {
-      await authApi.signup({ name, email, pw: password })
+      await authApi.signup({ name, email, pw: password, agreedRequired: isAgreedRequired, adultConfirmed: isAdult })
       setSuccess(true)
       setTimeout(() => {
         onBack()
@@ -145,11 +175,11 @@ export default function SignupForm({ onBack }: SignupFormProps) {
           <p className="text-xs font-bold text-stone-800">베타 테스트 안내 사항</p>
         </div>
         <ul className="flex flex-col gap-1.5">
-          <li className="text-[11px] text-stone-600 leading-relaxed flex gap-1.5">
+          <li className="text-xs text-stone-600 leading-relaxed flex gap-1.5">
             <span className="flex-shrink-0">•</span>
             <span>베타 테스트 중이라서 비밀번호의 양식이 간단하게 8자리 이상입니다.</span>
           </li>
-          <li className="text-[11px] text-stone-600 leading-relaxed flex gap-1.5">
+          <li className="text-xs text-stone-600 leading-relaxed flex gap-1.5">
             <span className="flex-shrink-0">•</span>
             <span>베타 테스트 시 업데이트 마다 회원가입 정보를 초기화 할 가능성이 존재합니다. 초기화 시 테스터 분들에게 미리 알려드립니다. 감사합니다.</span>
           </li>
@@ -187,7 +217,7 @@ export default function SignupForm({ onBack }: SignupFormProps) {
               className="input-dotted flex-1"
               placeholder="이메일"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => handleEmailChange(e.target.value)}
               autoComplete="email"
               disabled={isEmailVerified}
               required
@@ -195,11 +225,11 @@ export default function SignupForm({ onBack }: SignupFormProps) {
             <button
               type="button"
               onClick={handleSendCode}
-              disabled={isSendingCode || isEmailVerified}
+              disabled={isSendingCode || isEmailVerified || isWaiting}
               className="btn-stamp text-xs whitespace-nowrap disabled:opacity-50"
               style={{ color: "#3E2A1E", padding: "0.4rem 0.8rem" }}
             >
-              {isCodeSent ? "재발송" : "인증 요청"}
+              {isWaiting ? `재발송 (${resendLeft}초)` : isCodeSent ? "재발송" : "인증 요청"}
             </button>
           </div>
         </div>
@@ -252,13 +282,31 @@ export default function SignupForm({ onBack }: SignupFormProps) {
             autoComplete="new-password"
             required
           />
-          <p className="text-[10px] text-stone-500 mt-1 pl-1">8자리 이상 등록해 주세요</p>
+          <p className="text-xs text-stone-500 mt-1 pl-1">8자리 이상 등록해 주세요</p>
         </div>
 
         {/* Privacy Policy Agreements */}
         <div className="flex flex-col gap-4 py-4 border-t border-dashed" style={{ borderColor: "#BFAD98" }}>
           <p className="label-style">개인정보 이용약관</p>
-          
+
+          {/* Adult confirmation (self-declared) */}
+          <div className="flex flex-col gap-1">
+            <div className="flex items-center gap-2">
+              <input
+                id="agree-adult"
+                type="checkbox"
+                className="w-4 h-4 accent-[#3E2A1E] cursor-pointer"
+                checked={isAdult}
+                onChange={(e) => handleAdult(e.target.checked)}
+                aria-describedby="agree-adult-hint"
+              />
+              <label htmlFor="agree-adult" className="text-xs font-bold cursor-pointer" style={{ color: "#3E2A1E" }}>
+                [필수] 만 19세 이상입니다
+              </label>
+            </div>
+            <p id="agree-adult-hint" className="text-xs" style={{ color: "#5C4A39" }}>주류 정보를 다루는 서비스라 만 19세 이상만 가입할 수 있어요.</p>
+          </div>
+
           {/* Required Agreement */}
           <div className="flex flex-col gap-2">
             <div className="flex items-center gap-2">
@@ -270,10 +318,16 @@ export default function SignupForm({ onBack }: SignupFormProps) {
                 onChange={(e) => handleRequiredAgree(e.target.checked)}
               />
               <label htmlFor="agree-required" className="text-xs font-bold cursor-pointer" style={{ color: "#3E2A1E" }}>
-                [필수] 개인정보 수집 및 이용 동의
+                [필수] 이용약관·개인정보 수집 및 이용 동의
               </label>
             </div>
-            <div className="h-24 overflow-y-auto p-2 text-[11px] bg-stone-100/50 border border-stone-200 rounded leading-relaxed text-stone-600 [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-stone-300 [&::-webkit-scrollbar-thumb]:rounded-full">
+            <p className="text-xs" style={{ color: "#5C4A39" }}>
+              전문 보기:{" "}
+              <a href="/terms" target="_blank" rel="noopener" className="inline-block py-2 underline underline-offset-2">이용약관<span className="sr-only"> (새 탭)</span></a>
+              {" · "}
+              <a href="/privacy" target="_blank" rel="noopener" className="inline-block py-2 underline underline-offset-2">개인정보처리방침<span className="sr-only"> (새 탭)</span></a>
+            </p>
+            <div className="h-24 overflow-y-auto p-2 text-xs bg-stone-100/50 border border-stone-200 rounded leading-relaxed text-stone-600 [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-stone-300 [&::-webkit-scrollbar-thumb]:rounded-full">
               RWhiskey은(는) 정보통신망 이용촉진 및 정보보호 등에 관한 법률 및 개인정보보호법에 따라 원활한 서비스 제공을 위해 아래와 같이 최소한의 개인정보를 수집 및 이용합니다.
               <br /><br />
               1. 수집 및 이용 목적<br />
@@ -284,9 +338,7 @@ export default function SignupForm({ onBack }: SignupFormProps) {
               - 필수 항목: 이메일 주소, 비밀번호, 닉네임<br />
               - 자동 수집 항목: IP 주소, 쿠키(Cookie), 서비스 이용 기록, 접속 로그<br /><br />
               3. 개인정보의 보유 및 이용 기간<br />
-              원칙적으로 개인정보의 수집 및 이용 목적이 달성된 후(회원 탈퇴 시)에는 해당 정보를 지체 없이 파기합니다. 단, 관계 법령에 의해 보존할 필요가 있는 경우 아래의 기간 동안 보관합니다.<br />
-              - 웹사이트 접속 기록 (통신비밀보호법): 3개월<br />
-              - 소비자의 불만 또는 분쟁 처리에 관한 기록 (전자상거래법): 3년<br /><br />
+              회원 탈퇴 시 이메일·닉네임·비밀번호는 즉시 식별할 수 없게 바꾸고, 시음 기록·추천 기록 등 이용 기록은 부정 이용 방지와 분쟁 대응을 위해 30일 동안 보관한 뒤 파기합니다. 관계 법령이 보존을 요구하는 기록은 그 기간 동안만 보관합니다.<br /><br />
               4. 동의를 거부할 권리 및 불이익<br />
               이용자는 본 필수 동의를 거부할 권리가 있으나, 거부 시 회원가입 및 서비스 이용이 제한됩니다.
             </div>
@@ -306,7 +358,7 @@ export default function SignupForm({ onBack }: SignupFormProps) {
                 [선택] 개인정보 수집 및 이용 동의
               </label>
             </div>
-            <div className="h-24 overflow-y-auto p-2 text-[11px] bg-stone-100/50 border border-stone-200 rounded leading-relaxed text-stone-600 [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-stone-300 [&::-webkit-scrollbar-thumb]:rounded-full">
+            <div className="h-24 overflow-y-auto p-2 text-xs bg-stone-100/50 border border-stone-200 rounded leading-relaxed text-stone-600 [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-stone-300 [&::-webkit-scrollbar-thumb]:rounded-full">
               RWhiskey은(는) 이용자에게 맞춤형 혜택과 큐레이션 서비스를 제공하기 위해 아래와 같이 선택적 개인정보를 수집 및 이용합니다.
               <br /><br />
               1. 수집 및 이용 목적<br />

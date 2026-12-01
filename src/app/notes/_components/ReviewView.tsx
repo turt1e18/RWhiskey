@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { WhiskyEntry } from "../_data/mockData";
+import type { TastingNoteEntryInterface } from "@/type/TastingNoteInterface";
 import { StarRating } from "./StarRating";
 import { ArrowLeft, Check } from "lucide-react";
 import {
@@ -14,9 +14,9 @@ import {
 } from "@/components/ui/dialog";
 
 interface Props {
-  whisky: WhiskyEntry;
+  whisky: TastingNoteEntryInterface;
   onBack: () => void;
-  onSubmit: (data: { flow: "A" | "B"; payload: Partial<WhiskyEntry> }) => void;
+  onSubmit: (data: { flow: "A" | "B"; payload: Partial<TastingNoteEntryInterface> }) => void;
 }
 
 type Mode = "basic" | "free";
@@ -38,7 +38,7 @@ export const ReviewView = ({ whisky, onBack, onSubmit }: Props) => {
   };
 
   const handleConfirm = () => {
-    const payload: Partial<WhiskyEntry> = {
+    const payload: Partial<TastingNoteEntryInterface> = {
       status: "평가완료",
       formType: mode,
       rating,
@@ -52,7 +52,6 @@ export const ReviewView = ({ whisky, onBack, onSubmit }: Props) => {
   };
 
   const displayName = whisky.whiskyName || (whisky as any).whiskeyName || (whisky as any).drinkName || (whisky as any).nameKo || whisky.cocktailName || "Unknown Item";
-  const displayEnName = whisky.whiskyNameEn || (whisky as any).whiskeyNameEn || (whisky as any).drinkNameEn || (whisky as any).nameEn || (whisky.category === "cocktail" ? "Cocktail Recipe" : "");
 
   return (
     <div className="relative h-full flex flex-col text-[#3e2616]">
@@ -65,20 +64,21 @@ export const ReviewView = ({ whisky, onBack, onSubmit }: Props) => {
 
       {/* 우측 상단 작은 원형 도장 */}
       {isRated && (
-        <div className="pointer-events-none absolute -right-4 -top-6 md:-top-8">
+        <div className="pointer-events-none absolute -right-4 -top-6 hidden md:-top-8 xl:block">
           <div className="stamp-circle font-serif w-[155px] h-[155px] md:w-[180px] md:h-[180px] border-[4px] flex flex-col items-center justify-center">
-            <span className="text-[8px] md:text-[10px] tracking-[0.2em] font-bold">TASTED</span>
-            <span className="text-[7px] md:text-[8px] mt-2 tracking-widest font-medium">
+            <span className="text-xs md:text-xs tracking-[0.2em] font-bold">TASTED</span>
+            <span className="text-xs md:text-xs mt-2 tracking-widest font-medium">
               {whisky.ratedAt ?? ""}
             </span>
           </div>
         </div>
       )}
 
-      <header className="mb-6 border-b-2 border-double border-[#3e2616]/40 pb-4 mt-6 pr-56">
+      <header className="mb-6 border-b-2 border-double border-[#3e2616]/40 pb-4 mt-6 xl:pr-56">
         <p className="text-xs uppercase tracking-[0.3em] text-[#3e2616]/60 font-bold">
           {whisky.category === "whisky" ? "Whisky" : "Cocktail"} Tasting Note
         </p>
+        {isRated && <p className="mt-1 text-xs font-bold tracking-[0.2em] text-[#a8201a] xl:hidden">TASTED · {whisky.ratedAt ?? ""}</p>}
         <h2 className="font-serif text-3xl text-[#3e2616] mt-1 font-bold">{displayName}</h2>
       </header>
 

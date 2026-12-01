@@ -5,7 +5,7 @@
 
 "use client";
 import { use, useState, useMemo } from "react";
-import Image from "next/image";
+import RecommendationSearchImage from "@/components/recommendations/RecommendationSearchImage";
 import { motion, AnimatePresence } from "framer-motion";
 import { MoodWhiskyDataInterface } from "@/type/MoodDataInterface";
 import { useRecommendationStore } from "@/store/recommendationStore";
@@ -36,6 +36,12 @@ export default function AfterScreen({
   const [isBookmarked, setIsBookmarked] = useState(false);
   const [isBookmarking, setIsBookmarking] = useState(false);
 
+  // 오늘 날짜 표시
+  const todayStr = useMemo(() => {
+    const d = new Date();
+    return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, "0")}/${String(d.getDate()).padStart(2, "0")}`;
+  }, []);
+
   // 1. resultDataPromise가 null일 경우 예외 처리
   if (!resultDataPromise) {
     return (
@@ -52,15 +58,6 @@ export default function AfterScreen({
 
   // 2. use 훅을 사용하여 Promise를 해제
   const resultData = use(resultDataPromise);
-
-  // 이미지가 로드되었는지 확인하는 상태
-  const [isImageLoad, setIsImageLoad] = useState<boolean>(false);
-
-  // 오늘 날짜 표시
-  const todayStr = useMemo(() => {
-    const d = new Date();
-    return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, "0")}/${String(d.getDate()).padStart(2, "0")}`;
-  }, []);
 
   // 바텐더의 고려 태그 목록
   const mainTasteTags = ["sweet", "spicy", "smoke"];
@@ -108,7 +105,7 @@ export default function AfterScreen({
       <nav className="flex items-center justify-between px-6 py-4 w-full max-w-2xl mx-auto shrink-0">
         <button
           onClick={() => setSwitchState(0)}
-          className="flex items-center space-x-2 text-stone-500 hover:text-white transition-colors"
+          className="flex items-center space-x-2 text-stone-400 hover:text-white transition-colors"
         >
           <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path d="M15 19l-7-7 7-7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5"></path>
@@ -147,53 +144,39 @@ export default function AfterScreen({
         <article className="relative bg-[#e5d5b7] w-full max-w-md p-8 md:p-10 text-stone-900 shadow-[0_10px_30px_rgba(0,0,0,0.5)] border border-[#4a3728] rounded-sm flex flex-col items-center">
           {/* Top Details */}
           <div className="w-full flex justify-between absolute top-4 px-8 md:px-10 left-0 right-0">
-            <span className="text-[9px] font-bold tracking-widest text-stone-700 italic">
+            <span className="text-xs font-bold tracking-widest text-stone-700 italic">
               No. {resultData?.oid ? String(resultData.oid).padStart(3, "0") : "..."}
             </span>
-            <span className="text-[9px] font-bold tracking-widest text-stone-700 italic">
+            <span className="text-xs font-bold tracking-widest text-stone-700 italic">
               {todayStr}
             </span>
           </div>
 
-          <div className="border border-[#4a3728] px-3 py-0.5 text-[10px] font-bold tracking-[0.2em] text-[#4a3728] uppercase mb-4 mt-2">오늘의 추천</div>
-          <div className="text-[10px] text-stone-700 tracking-wider font-medium mb-6">{resultData?.classification}</div>
+          <div className="border border-[#4a3728] px-3 py-0.5 text-xs font-bold tracking-[0.2em] text-[#4a3728] uppercase mb-4 mt-2">오늘의 추천</div>
+          <div className="text-xs text-stone-700 tracking-wider font-medium mb-6">{resultData?.classification}</div>
 
-          <div className="w-full h-64 flex items-center justify-center mb-6 relative overflow-hidden bg-white/10 rounded-sm">
-            {!isImageLoad && (
-              <div className="absolute inset-0 flex justify-center items-center">
-                <div className="w-10 h-10 border-2 border-[#4a3728]/20 border-t-[#4a3728] rounded-full animate-spin"></div>
-              </div>
-            )}
-            <Image
-              src={resultData?.image || "https://placehold.co/600x650"}
-              alt={resultData?.whiskyName}
-              fill={true}
-              className={`object-contain transition-opacity duration-700 ${isImageLoad ? "opacity-100" : "opacity-0"}`}
-              unoptimized
-              onLoad={() => setIsImageLoad(true)}
-            />
-          </div>
+          <RecommendationSearchImage key={resultData?.image || "empty"} src={resultData?.image} name={resultData?.whiskyName || "위스키"} />
 
           <div className="flex flex-col items-center mb-4 leading-tight">
             <h1 className="font-serif font-bold text-xl md:text-2xl text-center text-black">{resultData?.whiskyName}</h1>
-            <span className="text-[11px] font-bold text-stone-500 uppercase tracking-widest mt-1">{resultData?.whiskyNameEn}</span>
+            <span className="text-xs font-bold text-stone-500 uppercase tracking-widest mt-1">{resultData?.whiskyNameEn}</span>
           </div>
 
           <div className="flex flex-wrap justify-center gap-2 mb-8">
             {resultData?.featureTags.map((tag, idx) => (
-              <span key={idx} className="border border-[#4a3728]/30 rounded-full px-3 py-0.5 text-[11px] text-[#4a3728]">{tag}</span>
+              <span key={idx} className="border border-[#4a3728]/30 rounded-full px-3 py-0.5 text-xs text-[#4a3728]">{tag}</span>
             ))}
           </div>
 
           {/* Bartender's Consideration */}
           <div className="w-full border-t border-[#4a3728]/25 pt-4 mb-6 text-left">
-            <h2 className="text-[11px] font-bold text-stone-800 uppercase tracking-widest mb-2">바텐더의 고려 (풍미 선택 시 재추천)</h2>
+            <h2 className="text-xs font-bold text-stone-800 uppercase tracking-widest mb-2">바텐더의 고려 (풍미 선택 시 재추천)</h2>
             <div className="flex flex-wrap gap-2">
               {mainTasteTags.map((tag) => (
                 <button
                   key={tag}
                   onClick={() => handleTasteTagClick(tag)}
-                  className="border border-[#4a3728]/30 rounded-full px-3 py-0.5 text-[11px] text-[#4a3728] hover:bg-[#4a3728]/10 transition-colors uppercase tracking-wider"
+                  className="border border-[#4a3728]/30 rounded-full px-3 py-0.5 text-xs text-[#4a3728] hover:bg-[#4a3728]/10 transition-colors uppercase tracking-wider"
                 >
                   {tag}
                 </button>
@@ -203,19 +186,19 @@ export default function AfterScreen({
 
           {/* Other sections */}
           <div className="w-full border-t border-[#4a3728]/25 pt-4 mb-6 text-left">
-            <h2 className="text-[11px] font-bold text-stone-800 uppercase tracking-widest mb-2">어울리는 안주</h2>
+            <h2 className="text-xs font-bold text-stone-800 uppercase tracking-widest mb-2">어울리는 안주</h2>
             <p className="text-sm leading-relaxed text-black font-medium">{resultData?.foodName}</p>
           </div>
           <div className="w-full border-t border-[#4a3728]/25 pt-4 mb-6 text-left">
-            <h2 className="text-[11px] font-bold text-stone-800 uppercase tracking-widest mb-2">추천 이유</h2>
+            <h2 className="text-xs font-bold text-stone-800 uppercase tracking-widest mb-2">추천 이유</h2>
             <p className="text-[13px] leading-relaxed text-black font-medium">{resultData?.pairingNote}</p>
           </div>
           <div className="w-full border-t border-[#4a3728]/25 pt-4 mb-8 text-left">
-            <h2 className="text-[11px] font-bold text-stone-800 uppercase tracking-widest mb-2">바텐더의 한마디</h2>
+            <h2 className="text-xs font-bold text-stone-800 uppercase tracking-widest mb-2">바텐더의 한마디</h2>
             <p className="text-[13px] leading-relaxed italic text-stone-800 font-medium">"{resultData?.bartenderWord}"</p>
           </div>
           <div className="w-full text-center pt-4 border-t border-[#4a3728]/25 mt-4">
-            <span className="text-[9px] tracking-widest font-bold text-stone-600 uppercase italic">R-Whiskey Selection</span>
+            <span className="text-xs tracking-widest font-bold text-stone-600 uppercase italic">R-Whiskey Selection</span>
           </div>
         </article>
       </main>

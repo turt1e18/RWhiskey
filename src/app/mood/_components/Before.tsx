@@ -2,12 +2,16 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /* eslint-disable @typescript-eslint/no-unused-vars */
 "use client";
+import { recommendationErrorMessage } from "@/lib/userFacingError";
+import { getRecommendationImage } from "@/api/recommendationImages";
 import { useState, useMemo, useEffect } from "react";
 import WhiskeyLoader from "@/components/WhiskeyLoader";
 import { useAuthStore } from "@/store/authStore";
 import { getWhiskyRecommendation } from "@/api/recommendationService";
 import { useRecommendationStore } from "@/store/recommendationStore";
 import { recommendationApi } from "@/api/whiskeyApi";
+import Link from "next/link";
+import RecommendationBackLink from "@/components/recommendations/RecommendationBackLink";
 
 /**
  * Mood 추천 입력 화면 (Order Sheet 스타일)
@@ -27,10 +31,11 @@ export default function BeforeScreen(props: any) {
     imRich,
     setImRich
   } = props;
-  const { user, isAuthenticated } = useAuthStore();
+  const { user, isAuthenticated, isInitialized } = useAuthStore();
   const { selectedMainTag, resetMainTag } = useRecommendationStore();
 
   const [loading, setLoading] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
   const [nextNo, setNextNo] = useState<number | null>(null);
 
   // 컴포넌트 마운트 시 다음 주문 번호 가져오기
@@ -43,8 +48,8 @@ export default function BeforeScreen(props: any) {
         console.error("Failed to fetch next order number:", err);
       }
     }
-    fetchNextNo();
-  }, []);
+    if (isAuthenticated) fetchNextNo();
+  }, [isAuthenticated]);
 
   // 옵션 데이터
   const weatherOptions = ["맑음", "흐림", "비", "추움", "기타"];
@@ -58,18 +63,18 @@ export default function BeforeScreen(props: any) {
 
   async function callCombinedAPI() {
     if (!isAuthenticated || !user) {
-      alert("로그인이 필요한 서비스입니다. 로그인 후 이용해주세요.");
-      return;
+      return; // 비로그인은 제출 버튼이 막혀 있다(아래 안내와 로그인 링크).
     }
 
     if (
       userInput.trim().length === 0 &&
       (weather === "기타" || mood === "기타")
     ) {
-      alert("기타를 선택하신 경우 추가 요청 사항을 입력해주세요.");
+      setFormError("'기타'를 고르셨다면 추가 요청 사항에 원하는 내용을 적어 주세요.");
       return;
     }
 
+    setFormError(null);
     setLoading(true);
 
     const combinedPromise = (async () => {
@@ -88,17 +93,7 @@ export default function BeforeScreen(props: any) {
           mainTasteTag: selectedMainTag || undefined,
         });
 
-        // 2. 이미지 검색
-        const googleRes = await fetch("/api/google", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ data: aiResult.whiskyName, type: 3 })
-        });
-
-        let imageUrl = null;
-        if (googleRes.ok) {
-          imageUrl = await googleRes.json();
-        }
+        const imageUrl = await getRecommendationImage(aiResult.whiskyName);
 
         // 3. 성공 시 메인 태그 초기화
         resetMainTag();
@@ -120,7 +115,7 @@ export default function BeforeScreen(props: any) {
       await combinedPromise;
       setSwitchState(1);
     } catch (err: any) {
-      alert(err.message || "추천을 가져오는 중 오류가 발생했습니다.");
+      setFormError(recommendationErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -137,20 +132,17 @@ export default function BeforeScreen(props: any) {
   return (
     <div className="min-h-full md:h-full text-stone-100 bg-[#1a120d] selection:bg-amber-200/30 flex flex-col">
       <nav className="flex items-center justify-start px-6 py-4 w-full max-w-5xl mx-auto">
-        <button
-          onClick={() => window.history.back()}
-          className="flex items-center space-x-2 text-stone-500 hover:text-white transition-colors"
-        >
-          <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path d="M15 19l-7-7 7-7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5"></path>
-          </svg>
-          <span className="text-sm font-light">뒤로가기</span>
-        </button>
+        <RecommendationBackLink href="/home" />
       </nav>
 
       <main className="mx-auto flex-1 flex max-w-6xl items-center justify-center px-6 py-4">
         <section className="grid w-full max-w-5xl gap-12 md:grid-cols-[1fr_1fr] items-center">
           <div className="flex flex-col justify-center space-y-4">
+            {process.env.NEXT_PUBLIC_WHISKEY_V2_ENABLED === "true" && (
+              <Link href="/mood/verified" className="w-fit rounded-full border border-amber-300/50 px-4 py-2 text-xs text-amber-200 hover:bg-amber-300/10">
+                검수 기반 추천 미리보기
+              </Link>
+            )}
             <div>
               <p className="mb-2 text-sm uppercase tracking-[0.25em] text-amber-300/80 font-medium">Whiskey Recommendation</p>
               <h1 className="text-2xl font-bold leading-tight md:text-4xl text-white font-serif">
@@ -189,7 +181,8 @@ export default function BeforeScreen(props: any) {
                     <button
                       key={opt}
                       onClick={() => setWeather(opt)}
-                      className={`px-3 py-1 rounded-full text-[13px] transition-all border ${
+                      aria-pressed={weather === opt}
+                      className={`inline-flex min-h-11 items-center px-3 py-1 rounded-full text-[13px] transition-all border ${
                         weather === opt ? "bg-[#4a3728]/10 border-[#2d2017] font-bold text-[#2d2017]" : "bg-white/20 border-[#4a3728]/30 text-stone-700 hover:border-[#4a3728]/60"
                       }`}
                     >
@@ -211,7 +204,8 @@ export default function BeforeScreen(props: any) {
                     <button
                       key={opt}
                       onClick={() => setMood(opt)}
-                      className={`px-3 py-1 rounded-full text-[13px] transition-all border ${
+                      aria-pressed={mood === opt}
+                      className={`inline-flex min-h-11 items-center px-3 py-1 rounded-full text-[13px] transition-all border ${
                         mood === opt ? "bg-[#4a3728]/10 border-[#2d2017] font-bold text-[#2d2017]" : "bg-white/20 border-[#4a3728]/30 text-stone-700 hover:border-[#4a3728]/60"
                       }`}
                     >
@@ -233,7 +227,8 @@ export default function BeforeScreen(props: any) {
                     <button
                       key={opt}
                       onClick={() => setStrength(opt)}
-                      className={`px-3 py-1 rounded-full text-[13px] transition-all border ${
+                      aria-pressed={strength === opt}
+                      className={`inline-flex min-h-11 items-center px-3 py-1 rounded-full text-[13px] transition-all border ${
                         strength === opt ? "bg-[#4a3728]/10 border-[#2d2017] font-bold text-[#2d2017]" : "bg-white/20 border-[#4a3728]/30 text-stone-700 hover:border-[#4a3728]/60"
                       }`}
                     >
@@ -277,9 +272,16 @@ export default function BeforeScreen(props: any) {
               </div>
             </div>
 
+            {!isAuthenticated && isInitialized && (
+              <p role="status" className="mt-2 text-sm text-stone-700">로그인하면 추천을 받을 수 있어요. <Link href="/login" className="inline-flex min-h-11 items-center font-semibold underline">로그인하러 가기</Link></p>
+            )}
+            {formError && (
+              <p role="alert" className="mt-2 text-sm font-semibold text-red-800">{formError}</p>
+            )}
             <button
               onClick={callCombinedAPI}
-              className="w-full bg-[#111] text-white py-3 text-base font-bold tracking-widest hover:opacity-90 transition-opacity active:scale-[0.98] mt-2"
+              disabled={!isAuthenticated || !isInitialized}
+              className="min-h-11 w-full bg-[#111] text-white py-3 text-base font-bold tracking-widest hover:opacity-90 transition-opacity active:scale-[0.98] mt-2 disabled:cursor-not-allowed disabled:opacity-60"
             >
               위스키 추천 받기
             </button>

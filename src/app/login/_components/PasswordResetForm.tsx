@@ -1,7 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
+import { RESEND_COOLDOWN_SEC, useCountdown } from "@/lib/useCountdown";
 import { authApi } from "@/api/whiskeyApi";
+import { toast } from "sonner";
 
 interface PasswordResetFormProps {
   onBack: () => void;
@@ -17,21 +19,27 @@ export default function PasswordResetForm({ onBack }: PasswordResetFormProps) {
   const [isSendingCode, setIsSendingCode] = useState(false);
   const [isVerifyingCode, setIsVerifyingCode] = useState(false);
 
-  const [isCodeSent, setIsCodeSent] = useState(false);
+  // 마지막으로 코드를 보낸 주소. 코드칸·재발송 대기는 이 주소에만 해당한다(BE 재발송 제한도 주소별).
+  const [sentEmail, setSentEmail] = useState("");
   const [isEmailVerified, setIsEmailVerified] = useState(false);
 
   const [error, setError] = useState("");
+  const [resendLeft, startResendWait] = useCountdown();
   const [success, setSuccess] = useState(false);
 
+  const isCodeSent = sentEmail !== "" && email === sentEmail;
+  const isWaiting = resendLeft > 0 && isCodeSent;
+
   // 이메일 주소 수정 시 인증 상태 초기화
-  useEffect(() => {
-    if (isEmailVerified || isCodeSent) {
+  const handleEmailChange = (value: string) => {
+    setEmail(value);
+    setVerificationCode("");
+    setError("");
+    if (isEmailVerified) {
       setIsEmailVerified(false);
-      setIsCodeSent(false);
-      setVerificationCode("");
-      setError("");
+      setSentEmail(""); // 인증에 쓴 코드는 소모됐으므로 되돌아와도 코드칸을 다시 띄우지 않는다
     }
-  }, [email]);
+  };
 
   // 이메일 인증 코드 발송
   const handleSendCode = async () => {
@@ -42,9 +50,15 @@ export default function PasswordResetForm({ onBack }: PasswordResetFormProps) {
     setError("");
     setIsSendingCode(true);
     try {
-      await authApi.sendVerificationCode(email);
-      setIsCodeSent(true);
-      alert("인증 코드가 발송되었습니다.");
+      const res = await authApi.sendVerificationCode(email);
+      // 메일 발송 실패는 200 + success=false 로 온다
+      if (!res.success) {
+        setError("코드 발송에 실패했습니다. 잠시 후 다시 시도해 주세요.");
+        return;
+      }
+      setSentEmail(email);
+      startResendWait(RESEND_COOLDOWN_SEC);
+      toast.success("인증 코드를 보냈어요. 메일함을 확인해 주세요.");
     } catch (err: any) {
       setError(err.message || "코드 발송에 실패했습니다.");
     } finally {
@@ -64,7 +78,7 @@ export default function PasswordResetForm({ onBack }: PasswordResetFormProps) {
       const response = await authApi.verifyCode(email, verificationCode);
       if (response.success) {
         setIsEmailVerified(true);
-        alert("이메일 인증이 완료되었습니다.");
+        toast.success("이메일 인증을 마쳤어요.");
       } else {
         setError(response.message || "인증 코드가 일치하지 않습니다.");
       }
@@ -152,18 +166,18 @@ export default function PasswordResetForm({ onBack }: PasswordResetFormProps) {
               className="input-dotted flex-1"
               placeholder="이메일"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => handleEmailChange(e.target.value)}
               autoComplete="email"
               required
             />
             <button
               type="button"
               onClick={handleSendCode}
-              disabled={isSendingCode || isEmailVerified}
+              disabled={isSendingCode || isEmailVerified || isWaiting}
               className="btn-stamp text-xs whitespace-nowrap disabled:opacity-50"
               style={{ color: "#3E2A1E", padding: "0.4rem 0.8rem" }}
             >
-              {isCodeSent && !isEmailVerified ? "재발송" : "인증 요청"}
+              {isWaiting ? `재발송 (${resendLeft}초)` : isCodeSent && !isEmailVerified ? "재발송" : "인증 요청"}
             </button>
           </div>
         </div>

@@ -1,15 +1,44 @@
+import { getRecommendationPhoto } from "./recommendationImages";
+import { cocktailImageQuery } from "@/lib/cocktailImageQuery";
+import { jsonRequestHeaders } from "@/api/apiClient";
+import { LOGIN_REQUIRED_MESSAGE, DAILY_LIMIT_MESSAGE } from "@/lib/userFacingError";
 import { recommendationApi, cocktailApi, userTokenApi } from "./whiskeyApi";
 import {
   GeminiWhiskyResponse,
   GeminiCocktailResponse,
   RecommendationSaveRequest,
-  CocktailSaveRequest
+  CocktailSaveRequest,
+  CocktailImageCredit
 } from "../type/ApiInterface";
 import { CocktailRecommendationRequest } from "../type/CocktailInterface";
+
+/** /api/gemini 실패 응답을 사용자에게 보여 줄 오류로 바꾼다. */
+async function geminiFailure(res: Response) {
+  const code = (await res.json().catch(() => null))?.code;
+  if (code === "DAILY_LIMITED") return new Error(DAILY_LIMIT_MESSAGE);
+  if (code === "NO_MORE_COCKTAILS") return new Error("조건에 맞는 다른 칵테일이 더 없어요. 조건을 바꿔 보세요.");
+  if (code === "RATE_LIMITED") return new Error("요청이 너무 잦아요. 잠시 뒤에 다시 시도해 주세요.");
+  if (res.status === 401 || res.status === 403) return new Error(LOGIN_REQUIRED_MESSAGE);
+  return new Error("추천을 가져오는 중 문제가 생겼어요. 잠시 뒤에 다시 시도해 주세요.");
+}
 
 /**
  * 위스키 추천 서비스 (Gemini API + Backend Integration)
  */
+// 서버는 Gemini 18초·승인·카탈로그 제한을 두므로 정상 응답은 이보다 빠르다. 서버가 끝까지 응답하지 않을 때만 기다리기를 멈춘다.
+// 서버 쪽 제한보다 짧게 잡으면 서버가 성공해 횟수를 쓴 뒤 정산표를 못 받아 횟수만 잃는다.
+const GEMINI_CLIENT_DEADLINE_MS = 60_000;
+export const GEMINI_TIMEOUT_MESSAGE = "응답이 너무 오래 걸려 기다리기를 멈췄어요. 잠시 뒤에 다시 시도해 주세요.";
+
+async function fetchGemini(body: string) {
+  try {
+    return await fetch("/api/gemini", { method: "POST", headers: jsonRequestHeaders(), body, signal: AbortSignal.timeout(GEMINI_CLIENT_DEADLINE_MS) });
+  } catch (e) {
+    if (e instanceof DOMException && e.name === "TimeoutError") throw new Error(GEMINI_TIMEOUT_MESSAGE);
+    throw e;
+  }
+}
+
 export const getWhiskyRecommendation = async (
   userInput: {
     weatherValue?: string;
@@ -20,36 +49,21 @@ export const getWhiskyRecommendation = async (
     mainTasteTag?: string;
   }
 ) => {
-  let isTokenDecremented = false;
+  let settlementToken: string | null = null;
 
   try {
-    // 1. 토큰 차감 시도
-    try {
-      await userTokenApi.decrement();
-      isTokenDecremented = true;
-    } catch (tokenError) {
-      console.warn("Token decrement failed:", tokenError);
-      // 404 에러(비로그인 등)는 무시하고 진행할 수 있으나, 그 외의 에러는 중단
-      if (tokenError instanceof Error && !tokenError.message.includes("404") && !tokenError.message.includes("401")) {
-        throw tokenError;
-      }
-    }
-
-    // 2. Gemini AI API 호출
-    const geminiResponse = await fetch("/api/gemini", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+    // 1. Gemini AI API 호출 (횟수 차감과 호출 실패 시 환불은 서버가 처리한다)
+    const geminiResponse = await fetchGemini(JSON.stringify({
         data: `날씨: ${userInput.weatherValue}, 기분: ${userInput.moodValue}, 요구사항: ${userInput.additionalValue}${userInput.mainTasteTag ? `, 강조풍미: ${userInput.mainTasteTag}` : ""}`,
         type: 0,
         rich: userInput.flexFlag,
         mainTasteTag: userInput.mainTasteTag
       })
-    });
+    );
 
-    if (!geminiResponse.ok) {
-      throw new Error("Gemini AI 추천을 가져오는데 실패했습니다.");
-    }
+    if (!geminiResponse.ok) throw await geminiFailure(geminiResponse);
+    // 서버가 1회를 차감해 두었고, 응답의 정산 표로 저장을 마치거나 실패 시 환불한다.
+    settlementToken = geminiResponse.headers.get("X-Settlement-Token");
 
     const aiResult: GeminiWhiskyResponse = await geminiResponse.json();
 
@@ -72,13 +86,8 @@ export const getWhiskyRecommendation = async (
       bartenderWord: aiResult.bartenderWord
     };
 
-    let savedOid = 9999;
-    try {
-      savedOid = await recommendationApi.save(saveRequest);
-    } catch (saveError) {
-      console.error("Failed to save recommendation to backend:", saveError);
-      // 저장 실패 시에도 AI 결과는 보여줄 수 있도록 폴백 처리하거나 에러를 던짐
-    }
+    // 저장에 실패하면 가짜 번호(9999)로 이어가지 않고 아래 catch에서 정산 표로 환불한 뒤 오류를 낸다.
+    const savedOid = await recommendationApi.save(saveRequest, settlementToken ?? undefined);
 
     return {
       aiResult,
@@ -88,11 +97,11 @@ export const getWhiskyRecommendation = async (
     console.error("Whisky Recommendation Failed:", error);
 
     // [보상 트랜잭션] 토큰 복구
-    if (isTokenDecremented) {
+    if (settlementToken) {
       try {
-        await userTokenApi.increment();
-      } catch (incError) {
-        console.error("Token increment (recovery) failed:", incError);
+        await userTokenApi.refund(settlementToken);
+      } catch (refundError) {
+        console.error("Token refund failed:", refundError);
       }
     }
     
@@ -104,56 +113,34 @@ export const getWhiskyRecommendation = async (
  * 칵테일 추천 서비스 (Gemini API + Backend Integration)
  */
 export const getCocktailRecommendation = async (
-  request: CocktailRecommendationRequest,
-  flexFlag: boolean,
-  imageUrl?: string // BeforeScreen에서 검색한 이미지 URL 전달 가능
+  request: CocktailRecommendationRequest
 ) => {
-  let isTokenDecremented = false;
+  let settlementToken: string | null = null;
 
   try {
-    // 1. 토큰 차감 시도
-    try {
-      await userTokenApi.decrement();
-      isTokenDecremented = true;
-    } catch (tokenError) {
-      console.warn("Token decrement failed:", tokenError);
-      if (tokenError instanceof Error && !tokenError.message.includes("404") && !tokenError.message.includes("401")) {
-        throw tokenError;
-      }
-    }
-
-    // 2. Gemini AI API 호출
-    const geminiResponse = await fetch("/api/gemini", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+    // 1. Gemini AI API 호출 (횟수 차감과 호출 실패 시 환불은 서버가 처리한다)
+    const geminiResponse = await fetchGemini(JSON.stringify({
         data: request,
-        type: 1,
-        rich: flexFlag
+        type: 1
       })
-    });
+    );
 
-    if (!geminiResponse.ok) {
-      throw new Error("Gemini AI 추천을 가져오는데 실패했습니다.");
-    }
+    if (!geminiResponse.ok) throw await geminiFailure(geminiResponse);
+    settlementToken = geminiResponse.headers.get("X-Settlement-Token");
 
     const aiResult: GeminiCocktailResponse = await geminiResponse.json();
 
-    // 3. 구글 이미지 검색 API 호출 (정확도를 위해 cocktail 접두사 추가)
-    let imageUrl = "https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?q=80&w=2070&auto=format&fit=crop"; // 폴백 이미지
-    try {
-      const googleRes = await fetch("/api/google", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ data: `cocktail ${aiResult.cocktailName}`, type: 3 })
-      });
-
-      if (googleRes.ok) {
-        const fetchedUrl = await googleRes.json();
-        if (fetchedUrl) imageUrl = fetchedUrl;
-      }
-    } catch (imageError) {
-      console.warn("Google Image search failed, using fallback:", imageError);
+    // 카탈로그 추천은 검수된 사진만 쓴다(없으면 검색하지 않고 사진 없음). 그 밖의 경로는 이미지 검색이다.
+    let images: string[];
+    let imageCredit: CocktailImageCredit | null = null;
+    if (aiResult.cocktailId != null) {
+      imageCredit = aiResult.image ?? null;
+      images = imageCredit ? [imageCredit.url] : [];
+    } else {
+      // 큰 원본 이미지는 핫링크 차단으로 자주 안 열려서, 항상 열리는 검색 썸네일을 우선 쓴다.
+      const photo = await getRecommendationPhoto(cocktailImageQuery(aiResult.cocktailName, aiResult.cocktailNameEn));
+      const foundImage = photo ? (photo.fallbackUrl ?? photo.url) : null;
+      images = foundImage ? [foundImage] : [];
     }
 
     // 4. 백엔드에 추천 결과 저장
@@ -171,31 +158,27 @@ export const getCocktailRecommendation = async (
       foodName: aiResult.foodPairing,
       bartenderWord: aiResult.bartenderMessage,
       pairingNote: aiResult.tastingNote,
-      images: [imageUrl],
+      images,
       checkList: aiResult.checkList,
-      method: aiResult.method
+      method: aiResult.method,
+      cocktailId: aiResult.cocktailId
     };
 
-    let savedOid = 9999;
-    try {
-      savedOid = await cocktailApi.save(saveRequest);
-    } catch (saveError) {
-      console.error("Failed to save cocktail recommendation to backend:", saveError);
-    }
+    const savedOid = await cocktailApi.save(saveRequest, settlementToken ?? undefined);
 
     return {
-      aiResult: { ...aiResult, images: [imageUrl] },
+      aiResult: { ...aiResult, images, imageCredit },
       savedOid
     };
   } catch (error) {
     console.error("Cocktail Recommendation Failed:", error);
 
     // [보상 트랜잭션] 토큰 복구
-    if (isTokenDecremented) {
+    if (settlementToken) {
       try {
-        await userTokenApi.increment();
-      } catch (incError) {
-        console.error("Token increment (recovery) failed:", incError);
+        await userTokenApi.refund(settlementToken);
+      } catch (refundError) {
+        console.error("Token refund failed:", refundError);
       }
     }
     

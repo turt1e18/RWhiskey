@@ -5,12 +5,21 @@ import {
   LoginRequest,
   LoginResponse,
   MeResponse,
-  TagResponse,
   RecommendationSaveRequest,
   NoteResponse,
   NoteReviewRequest,
   TokenStatusResponse,
   CocktailSaveRequest,
+  CocktailFeedback,
+  CocktailImageCredit,
+  WhiskeyCatalogFacetsResponse,
+  WhiskeyCandidateRequest,
+  WhiskeyVerifiedRecommendationResponse,
+  WhiskeyProfile,
+  WhiskeyFeedback,
+  WhiskeyFeedbackStage,
+  WhiskeyFeedbackSentiment,
+  WhiskeyFeedbackReason,
 } from '../type/ApiInterface';
 
 /**
@@ -59,9 +68,10 @@ export const authApi = {
     });
   },
   // 현재 로그인된 사용자 정보 확인 (세션 유지용)
-  me: () => {
+  me: (timeoutMs?:number) => {
     return apiClient<MeResponse>('/api/auth/me', {
       method: 'GET',
+      timeoutMs,
     });
   },
 };
@@ -69,33 +79,35 @@ export const authApi = {
 /**
  * 위스키 태그(필터용) 관련 API 서비스
  */
-export const whiskeyTagsApi = {
-  getCategories: () => {
-    return apiClient<TagResponse[]>('/api/whiskey/tags/categories', {
-      method: 'GET',
-    });
-  },
-  getFlavors: () => {
-    return apiClient<TagResponse[]>('/api/whiskey/tags/flavors', {
-      method: 'GET',
-    });
-  },
-  getRegions: () => {
-    return apiClient<TagResponse[]>('/api/whiskey/tags/regions', {
-      method: 'GET',
-    });
-  },
-  getStyles: () => {
-    return apiClient<TagResponse[]>('/api/whiskey/tags/styles', {
-      method: 'GET',
-    });
-  },
-};
-
 /**
  * 위스키 추천(Recommendation) 관련 API 서비스
  */
 export const recommendationApi = {
+  getVerifiedRecords: () => apiClient<import("@/type/ApiInterface").WhiskeySavedRecommendation[]>('/api/recommendations/v2/records', { method: 'GET' }),
+  getVerifiedTastingNotes: () => apiClient<import("@/type/ApiInterface").WhiskeyTastingNoteSummary[]>('/api/recommendations/v2/tasting-notes', { method: 'GET' }),
+  getVerifiedTastingNote: (id: number) => apiClient<import("@/type/ApiInterface").WhiskeyTastingNoteResponse>(`/api/recommendations/v2/${id}/tasting-note`, { method: 'GET' }),
+  putVerifiedTastingNote: (id: number, note: import("@/type/ApiInterface").WhiskeyTastingNoteRequest) =>
+    apiClient<import("@/type/ApiInterface").WhiskeyTastingNoteResponse>(`/api/recommendations/v2/${id}/tasting-note`, { method: 'PUT', body: JSON.stringify(note) }),
+  getWhiskeyCatalogFacets: () => apiClient<WhiskeyCatalogFacetsResponse>('/api/recommendations/v2/facets', { method: 'GET' }),
+  /** 검수 기반 W-06 미리보기. 결과 저장과 토큰 차감은 W-07 이후 계약에서 다룬다. */
+  getVerifiedPreview: (request: WhiskeyCandidateRequest, requestKey?: string) => {
+    return apiClient<WhiskeyVerifiedRecommendationResponse>('/api/recommendations/v2/verified', {
+      timeoutMs: 25_000,
+      ...(requestKey && { headers: { "Idempotency-Key": requestKey } }),
+      method: 'POST',
+      body: JSON.stringify(request),
+    });
+  },
+  getWhiskeyProfile: () => apiClient<WhiskeyProfile>('/api/recommendations/v2/profile', { method: 'GET' }),
+  updateWhiskeyProfile: (profile: WhiskeyProfile) => apiClient<WhiskeyProfile>('/api/recommendations/v2/profile', {
+    method: 'PUT', body: JSON.stringify(profile),
+  }),
+  resetWhiskeyProfile: () => apiClient<WhiskeyProfile>('/api/recommendations/v2/profile', { method: 'DELETE' }),
+  submitWhiskeyFeedback: (recommendationId: number, feedback: {
+    stage: WhiskeyFeedbackStage; sentiment: WhiskeyFeedbackSentiment; reason: WhiskeyFeedbackReason; comment?: string | null;
+  }) => apiClient<WhiskeyFeedback>(`/api/recommendations/v2/${recommendationId}/feedback`, {
+    method: 'PUT', body: JSON.stringify(feedback),
+  }),
   /**
    * 다음 주문 번호 조회
    * UI 표시용 예상 주문 ID (Max ID + 1)를 반환합니다.
@@ -109,9 +121,10 @@ export const recommendationApi = {
    * 새로운 추천 결과 저장
    * @param data - 사용자 입력 조건 및 AI 추천 결과 데이터
    */
-  save: (data: RecommendationSaveRequest) => {
+  save: (data: RecommendationSaveRequest, settlementToken?: string) => {
     return apiClient<number>('/api/recommendations', {
       method: 'POST',
+      headers: settlementToken ? { 'X-Settlement-Token': settlementToken } : undefined,
       body: JSON.stringify(data),
     });
   },
@@ -188,9 +201,10 @@ export const cocktailApi = {
   /**
    * 새로운 칵테일 추천 결과 저장
    */
-  save: (data: CocktailSaveRequest) => {
+  save: (data: CocktailSaveRequest, settlementToken?: string) => {
     return apiClient<number>('/api/cocktails', {
       method: 'POST',
+      headers: settlementToken ? { 'X-Settlement-Token': settlementToken } : undefined,
       body: JSON.stringify(data),
     });
   },
@@ -198,9 +212,20 @@ export const cocktailApi = {
    * 특정 칵테일 추천 결과 상세 조회
    */
   getDetail: (oid: number) => {
-    return apiClient<CocktailSaveRequest & { orderDate: string }> (`/api/cocktails/${oid}`, {
+    return apiClient<CocktailSaveRequest & { orderDate: string; imageCredit?: CocktailImageCredit | null }> (`/api/cocktails/${oid}`, {
       method: 'GET',
     });
+  },
+  /** 결과에 대한 사용자 반응 저장(결과당 한 건, 다시 보내면 덮어씀) */
+  putFeedback: (oid: number, data: CocktailFeedback) => {
+    return apiClient<CocktailFeedback>(`/api/cocktails/${oid}/feedback`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  },
+  /** 저장해 둔 반응 조회(없으면 null) */
+  getFeedback: (oid: number) => {
+    return apiClient<CocktailFeedback | null>(`/api/cocktails/${oid}/feedback`, { method: 'GET', emptyBodyAsNull: true });
   },
   /**
    * 칵테일 추천 결과 삭제
@@ -215,6 +240,12 @@ export const cocktailApi = {
 /**
  * 사용자 토큰 API 서비스
  */
+// 회원 계정(본인 탈퇴)
+export const userAccountApi = {
+  withdraw: (pw: string) =>
+    apiClient<void>('/api/user/withdraw', { method: 'POST', body: JSON.stringify({ pw }) }),
+};
+
 export const userTokenApi = {
   // 토큰 상태 조회
   getStatus: () => {
@@ -222,16 +253,11 @@ export const userTokenApi = {
       method: 'GET',
     });
   },
-  // 토큰 차감
-  decrement: () => {
-    return apiClient<{ success: boolean; message: string }>('/api/user/token/decrement', {
-      method: 'POST',
-    });
-  },
-  // 토큰 복구 (에러 발생 시)
-  increment: () => {
-    return apiClient<{ success: boolean; message: string }>('/api/user/token/increment', {
-      method: 'POST',
+  // 저장이 실패했을 때 그 추천에서 차감한 1회를 정산 표로 되돌린다(표는 한 번만 쓸 수 있다).
+  refund: (settlementToken: string) => {
+    return apiClient<void>(`/api/recommendations/legacy/admission/${encodeURIComponent(settlementToken)}?refund=true`, {
+      method: 'DELETE',
+      emptyBodyAsNull: true,
     });
   },
 };

@@ -18,7 +18,7 @@ const geistMono = localFont({
 });
 
 const kyobo = localFont({
-  src: "./fonts/KyoboHandwriting2024psw.ttf",
+  src: "./fonts/KyoboHandwriting2024psw.woff2",
   variable: "--font-kyobo"
 });
 
@@ -31,7 +31,7 @@ const parisienne = Parisienne({
 export const metadata: Metadata = {
   metadataBase: new URL(
     process.env.NODE_ENV === "production"
-      ? "https://your-production-url.com" // 실제 배포 시 도메인으로 변경 필요
+      ? "https://turt1e18.work" // 운영 대표 주소(www는 여기로 넘어감)
       : "http://localhost:3000"
   ),
   title: {
@@ -56,6 +56,9 @@ export default function RootLayout({
     <html lang="ko" className="dark">
       <head>
         <meta name="color-scheme" content="dark" />
+        {/* eslint-disable-next-line @next/next/no-page-custom-font -- the root layout covers every page; this rule targets pages/_document */}
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@500;700&family=Cormorant+Garamond:wght@400;500;600;700&display=swap" />
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
         <meta
           name="description"
           content="하루를 장식할 한잔에 대해 고민이 생기면 이용해보세요."

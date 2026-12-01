@@ -18,16 +18,24 @@ const BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || '';
  */
 const IS_DEV = process.env.NODE_ENV !== 'production';
 
+export class ApiResponseError extends Error {
+  constructor(public readonly status: number, public readonly data: unknown, message: string) {
+    super(message);
+    this.name = 'ApiResponseError';
+  }
+}
+
 /**
  * Native Fetch API를 사용한 공통 HTTP 요청 함수 (운영 보안 스펙 준수)
  * @param endpoint - API 엔드포인트 경로
  * @param options - Fetch API 옵션
  */
-async function apiClient<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+async function apiClient<T>(endpoint: string, options: RequestInit & { timeoutMs?: number; emptyBodyAsNull?: boolean } = {}): Promise<T> {
   const url = endpoint.startsWith('http') ? endpoint : `${BASE_URL}${endpoint}`;
   
   const headers = new Headers(options.headers);
-  if (!headers.has('Content-Type')) {
+  // FormData(사진 업로드)는 브라우저가 경계값을 붙인 multipart 헤더를 직접 정한다.
+  if (!headers.has('Content-Type') && !(options.body instanceof FormData)) {
     headers.set('Content-Type', 'application/json');
   }
 
@@ -47,8 +55,18 @@ async function apiClient<T>(endpoint: string, options: RequestInit = {}): Promis
     }
   }
 
+  const controller = options.timeoutMs ? new AbortController() : null;
+  let timedOut = false;
+  const stop = () => controller?.abort();
+  if (options.signal?.aborted) stop();
+  options.signal?.addEventListener("abort", stop, { once: true });
+  const timer = options.timeoutMs ? setTimeout(() => { timedOut = true; stop(); }, options.timeoutMs) : null;
+  const fetchOptions = { ...options };
+  delete fetchOptions.timeoutMs;
+  delete fetchOptions.emptyBodyAsNull;
   const config: RequestInit = {
-    ...options,
+    ...fetchOptions,
+    ...(controller && { signal: controller.signal }),
     headers,
     /**
      * [인증 보안 핵심]
@@ -59,7 +77,7 @@ async function apiClient<T>(endpoint: string, options: RequestInit = {}): Promis
   };
 
   if (IS_DEV) {
-    console.log(`[API Request] ${method} ${url}`, options.body ? `Body: ${options.body}` : '');
+    console.log(`[API Request] ${method} ${url}`);
   }
 
   try {
@@ -71,7 +89,7 @@ async function apiClient<T>(endpoint: string, options: RequestInit = {}): Promis
 
     // 204 No Content 처리
     if (response.status === 204) {
-      return {} as T;
+      return (options.emptyBodyAsNull ? null : {}) as T;
     }
 
     // 에러 상태 처리
@@ -80,18 +98,36 @@ async function apiClient<T>(endpoint: string, options: RequestInit = {}): Promis
       const errorMessage = errorData.message || `API Error: ${response.status}`;
       
       if (IS_DEV) {
-        console.error(`[API Error] ${response.status} ${url}`, errorData);
+        console.error(`[API Error] ${response.status} ${url}`);
       }
-      throw new Error(errorMessage);
+      throw new ApiResponseError(response.status, errorData, errorMessage);
     }
 
+    // Nullable read endpoints can return 200 without a body when no record exists.
+    if (options.emptyBodyAsNull) {
+      const text = await response.text();
+      return text.trim() === '' ? null as T : JSON.parse(text) as T;
+    }
     return await response.json();
   } catch (error) {
-    if (IS_DEV && !(error instanceof Error && error.message.includes('API Error'))) {
-      console.error(`[Network Error] ${url}`, error);
+    if (IS_DEV && !(error instanceof ApiResponseError)) {
+      console.error(`[Network Error] ${url}`);
     }
+    if (timedOut) throw new ApiRequestTimeout();
     throw error;
+  } finally {
+    if (timer) clearTimeout(timer);
+    options.signal?.removeEventListener("abort", stop);
   }
+}
+
+export class ApiRequestTimeout extends Error {
+  constructor() { super("REQUEST_DEADLINE_EXCEEDED"); this.name = "ApiRequestTimeout"; }
+}
+
+export function jsonRequestHeaders(): Record<string, string> {
+  const token = getCookie("XSRF-TOKEN");
+  return { "Content-Type": "application/json", ...(token ? { "X-XSRF-TOKEN": token } : {}) };
 }
 
 export default apiClient;

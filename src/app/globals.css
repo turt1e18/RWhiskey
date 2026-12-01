@@ -2,8 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
-@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@500;700&family=Cormorant+Garamond:wght@400;500;600;700&display=swap');
-@import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css');
+/* Web fonts are linked in app/layout.tsx: an @import here lands after the next/font CSS and the browser drops it. */
 
 /* ── Blacksword Display Font (calligraphic) ─────────────── */
 @font-face {
@@ -25,6 +24,34 @@
   --ink-sepia:   #3E2A1E;
   --accent-line: #9B8B7E;
   --label-text:  #5C4A39;
+}
+
+/* 스크롤바가 생기고 사라질 때 가운데 정렬된 화면이 좌우로 흔들리지 않게 자리를 항상 남긴다. */
+html {
+  scrollbar-gutter: stable;
+}
+
+/* 메인 페이지 스크롤바: 어두운 바 배경 위 호박색 손잡이. 768px 이상에서 <main>이 스크롤 컨테이너다. */
+.rw-scrollbar::-webkit-scrollbar {
+  width: 10px;
+}
+.rw-scrollbar::-webkit-scrollbar-track {
+  background: #1a140b;
+}
+.rw-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(255, 178, 71, 0.35);
+  border: 2px solid #1a140b;
+  border-radius: 9999px;
+}
+.rw-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 178, 71, 0.6);
+}
+/* ::-webkit-scrollbar를 모르는 브라우저(Firefox)는 표준 속성으로 같은 색을 쓴다. */
+@supports not selector(::-webkit-scrollbar) {
+  .rw-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 178, 71, 0.45) #1a140b;
+  }
 }
 
 body {
@@ -110,6 +137,7 @@ body {
 
 /* ── Stamp/Ticket button style ────────────────────────– */
 .btn-stamp {
+  min-height: 2.75rem;
   font-family: "Cormorant Garamond", "Pretendard", sans-serif;
   background: transparent;
   color: var(--ink-dark);
@@ -135,4 +163,14 @@ body {
   text-transform: uppercase;
   letter-spacing: 0.1em;
   font-weight: 500;
+}
+
+/* 움직임을 줄이도록 설정한 사용자에게는 애니메이션·전환을 사실상 끈다. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

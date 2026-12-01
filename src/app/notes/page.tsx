@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useEffect, useState, useCallback } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useAuthStore } from "@/store/authStore";
 import { AnimatePresence, motion } from "framer-motion";
 import { ScrapbookView } from "./_components/ScrapbookView";
@@ -13,32 +13,50 @@ import { MemoCard } from "./_components/MemoCard";
 import { HelpGuide } from "./_components/HelpGuide";
 import { TopNav } from "./_components/TopNav";
 import { LoungeBoard } from "./_components/LoungeBoard";
-import { initialWhiskies, loungeNotes, WhiskyEntry, LoungeNote } from "./_data/mockData";
+import type { TastingNoteEntryInterface, LoungeNoteInterface } from "@/type/TastingNoteInterface";
 import { toast } from "sonner";
 import { notesApi } from "@/api/whiskeyApi";
+import VerifiedNotesList from "@/components/recommendations/VerifiedNotesList";
+import AiRecommendationsList from "@/components/recommendations/AiRecommendationsList";
 import { NoteResponse, NoteReviewRequest } from "@/type/ApiInterface";
 import "./notes.css";
+import { NOTES_V2 } from "@/lib/notes/flag";
+import { NotesMenu, type NotesSection } from "./_components/NotesMenu";
+import { useFrameIntro } from "./_components/useFrameIntro";
 
 type View = "notes" | "lounge" | "scrapbook";
 type NoteMode = "list" | "review";
 
 export default function MyNotesPage() {
+  return <Suspense fallback={null}><MyNotesInner /></Suspense>;
+}
+
+function MyNotesInner() {
   const { isAuthenticated, isInitialized } = useAuthStore();
   const router = useRouter();
 
   const [view, setView] = useState<View>("notes");
   const [mode, setMode] = useState<NoteMode>("list");
-  const [whiskies, setWhiskies] = useState<WhiskyEntry[]>([]);
-  const [loungeNotesData, setLoungeNotesData] = useState<LoungeNote[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [selected, setSelected] = useState<WhiskyEntry | null>(null);
+  const [whiskies, setWhiskies] = useState<TastingNoteEntryInterface[]>([]);
+  const [loungeNotesData, setLoungeNotesData] = useState<LoungeNoteInterface[]>([]);
+  const [selected, setSelected] = useState<TastingNoteEntryInterface | null>(null);
+
+  // 처음 화면은 목차이고, 항목마다 ?section= 으로 따로 화면을 연다(뒤로 가기·주소 공유가 된다).
+  const v2Enabled = process.env.NEXT_PUBLIC_WHISKEY_V2_ENABLED === "true";
+  const intro = useFrameIntro();
+  const requested = useSearchParams().get("section");
+  const section: NotesSection | null =
+    requested === "ai" || requested === "sheet" || (requested === "verified" && v2Enabled) || (requested === "recommended" && NOTES_V2) ? requested : null;
 
   // 스크랩된 라운지 노트 ID 관리
   const [scrappedIds, setScrappedIds] = useState<string[]>([]);
-  const scrappedNotes = loungeNotesData.filter((n) => scrappedIds.includes(n.id));
+  // 라운지는 최신 100건만 오므로 스크랩북은 스크랩 응답을 바탕으로 하고, 방금 라운지에서 스크랩한 노트를 더한다
+  const [scrapNotesData, setScrapNotesData] = useState<LoungeNoteInterface[]>([]);
+  const scrappedNotes = [...scrapNotesData, ...loungeNotesData.filter((n) => !scrapNotesData.some((s) => s.id === n.id))]
+    .filter((n) => scrappedIds.includes(n.id));
 
   // API 응답을 UI 모델로 매핑 (개인 노트)
-  const mapNoteResponseToEntry = useCallback((note: NoteResponse): WhiskyEntry => {
+  const mapNoteResponseToEntry = useCallback((note: NoteResponse): TastingNoteEntryInterface => {
     return {
       id: String(note.id),
       oid: note.oid,
@@ -70,7 +88,7 @@ export default function MyNotesPage() {
   }, []);
 
   // API 응답을 UI 모델로 매핑 (라운지 노트)
-  const mapNoteResponseToLounge = useCallback((note: NoteResponse, index: number): LoungeNote => {
+  const mapNoteResponseToLounge = useCallback((note: NoteResponse, index: number): LoungeNoteInterface => {
     const pinColors = ["#c0392b", "#27496d", "#7d3c98", "#1f618d", "#2e4053"];
     return {
       id: String(note.id),
@@ -115,15 +133,14 @@ export default function MyNotesPage() {
     try {
       const data = await notesApi.getScrappedNotes();
       setScrappedIds(data.map(n => String(n.id)));
+      setScrapNotesData(data.map((n, i) => mapNoteResponseToLounge(n, i)));
     } catch (error) {
       console.error("Failed to fetch scraps:", error);
     }
-  }, []);
+  }, [mapNoteResponseToLounge]);
 
   const loadAllData = useCallback(async () => {
-    setLoading(true);
     await Promise.all([fetchMyNotes(), fetchLoungeFeed(), fetchScraps()]);
-    setLoading(false);
   }, [fetchMyNotes, fetchLoungeFeed, fetchScraps]);
 
   useEffect(() => {
@@ -152,11 +169,14 @@ export default function MyNotesPage() {
     }
   };
 
+  // 다른 화면으로 옮기면 열려 있던 평가 화면을 닫는다.
+  useEffect(() => { setMode("list"); setSelected(null); }, [section]);
+
   if (!isInitialized || !isAuthenticated) {
     return null;
   }
 
-  const handleSelect = (w: WhiskyEntry) => {
+  const handleSelect = (w: TastingNoteEntryInterface) => {
     setSelected(w);
     setMode("review");
   };
@@ -171,7 +191,7 @@ export default function MyNotesPage() {
     payload
   }: {
     flow: "A" | "B";
-    payload: Partial<WhiskyEntry>;
+    payload: Partial<TastingNoteEntryInterface>;
   }) => {
     if (!selected) return;
 
@@ -233,7 +253,7 @@ export default function MyNotesPage() {
         {view === "notes" ? (
           <motion.div
             key="desk"
-            initial={{ opacity: 0 }}
+            initial={intro ? { opacity: 0 } : false}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.5 }}
@@ -241,14 +261,15 @@ export default function MyNotesPage() {
           >
             <motion.div
               key="mynote"
-              initial={{ opacity: 0, x: -30 }}
+              initial={intro ? { opacity: 0, x: -30 } : false}
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: 30 }}
               transition={{ duration: 0.45, ease: "easeOut" }}
               className="relative w-full flex justify-center"
             >
               <div className="relative w-[min(1200px,95vw)]">
-                <Bookmark label="스크랩북" onClick={() => setView("scrapbook")} />
+                {/* 새 시음 노트(스위치 켬)에서는 목차의 "좋아요한 글"이 같은 곳이라 책갈피를 두지 않는다. */}
+                {!NOTES_V2 && <Bookmark label="스크랩북" onClick={() => setView("scrapbook")} />}
                 <DiaryFrame
                   rightId="paper-right"
                   left={
@@ -263,17 +284,27 @@ export default function MyNotesPage() {
                     {mode === "list" && <HelpGuide parentView={view} />}
                     <AnimatePresence mode="wait">                        {mode === "list" || !selected ? (
                           <motion.div
-                            key="list"
+                            key={`list-${section ?? "menu"}`}
                             initial={{ opacity: 0, x: -20 }}
                             animate={{ opacity: 1, x: 0 }}
                             exit={{ opacity: 0, x: 20 }}
                             transition={{ duration: 0.35 }}
                             className="h-full"
                           >
-                            <PersonalListView
-                              whiskies={whiskies}
-                              onSelect={handleSelect}
-                            />
+                            {section === null ? (
+                              <NotesMenu verified={v2Enabled} entries={NOTES_V2} />
+                            ) : (
+                              <div className="flex h-full flex-col">
+                                <div className="scrollbar-soft fade-bottom-paper min-h-0 pb-6 md:max-h-[calc(100dvh-8.5rem-6rem-0.5rem)] md:overflow-y-auto md:pr-2">
+                                  {section === "verified" && <VerifiedNotesList fill />}
+                                  {section === "ai" && <AiRecommendationsList fill />}
+                                  {section === "recommended" && (
+                                    <AiRecommendationsList fill heading="추천으로 만난 한 잔" />
+                                  )}
+                                  {section === "sheet" && <PersonalListView whiskies={whiskies} onSelect={handleSelect} />}
+                                </div>
+                              </div>
+                            )}
                           </motion.div>
                         ) : (
                           <motion.div
@@ -284,11 +315,14 @@ export default function MyNotesPage() {
                             transition={{ duration: 0.35 }}
                             className="h-full"
                           >
-                            <ReviewView
-                              whisky={selected}
-                              onBack={handleBack}
-                              onSubmit={handleSubmit}
-                            />
+                            {/* 높이를 정해 두면 ReviewView가 원래 의도한 대로 양식 영역만 안쪽에서 스크롤한다. */}
+                            <div className="md:h-[calc(100dvh-8.5rem-6rem)]">
+                              <ReviewView
+                                whisky={selected}
+                                onBack={handleBack}
+                                onSubmit={handleSubmit}
+                              />
+                            </div>
                           </motion.div>
                         )}
                       </AnimatePresence>
@@ -344,15 +378,16 @@ export default function MyNotesPage() {
 
       {/* 홈으로 돌아가기 버튼 (좌측 상단으로 이동) */}
       <button
-        onClick={() => router.push("/main")}
+        onClick={() => router.push(section !== null && view === "notes" ? "/notes" : "/main")}
         className="absolute top-6 left-6 z-50 px-4 py-2 bg-black/40 border border-white/10 rounded-full text-white/80 text-sm hover:bg-black/60 transition-all backdrop-blur-sm"
       >
-        ← 메인으로
+        {section !== null && view === "notes" ? "← 테이스팅 노트" : "← 메인으로"}
       </button>
 
       <TopNav
         view={view}
         onChange={(v) => {
+          if (NOTES_V2 && v === "lounge") { router.push("/notes/lounge"); return; }
           setView(v);
           if (v === "notes" && mode !== "review") setMode("list");
         }}
@@ -379,7 +414,7 @@ const LeatherIntro = () => (
         <p>이곳에 그날의 기억이 펼쳐집니다.</p>
       </div>
     </div>
-    <div className="text-[10px] uppercase tracking-[0.5em] opacity-50">
+    <div className="text-xs uppercase tracking-[0.5em] opacity-50">
       Est. 2026 · Vol. 1
     </div>
   </div>

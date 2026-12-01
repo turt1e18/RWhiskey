@@ -52,7 +52,7 @@ export const HelpGuide = ({ parentView }: Props) => {
           <SheetHeader className="mb-6 border-b border-[#3e2616]/20 pb-4">
             <div className="flex items-center gap-2 text-xs uppercase tracking-[0.4em] opacity-60">
               <HelpCircle className="w-3.5 h-3.5" />
-              <span>Bartender's Guide</span>
+              <span>Bartender&apos;s Guide</span>
             </div>
             <SheetTitle className="font-serif text-3xl text-[#3e2616]">
               바텐더의 가이드북
@@ -117,7 +117,7 @@ export const HelpGuide = ({ parentView }: Props) => {
             />
           </div>
 
-          <div className="mt-10 pt-5 border-t border-[#3e2616]/20 text-[11px] uppercase tracking-[0.4em] text-[#3e2616]/50 text-center">
+          <div className="mt-10 pt-5 border-t border-[#3e2616]/20 text-xs uppercase tracking-[0.4em] text-[#3e2616]/50 text-center">
             — Sláinte —
           </div>
         </div>
@@ -139,7 +139,7 @@ const Section = ({
 }) => (
   <section>
     <div className="flex items-baseline gap-3 mb-2">
-      <span className="text-[11px] tracking-[0.3em] text-[#3e2616]/50">{index}</span>
+      <span className="text-xs tracking-[0.3em] text-[#3e2616]/50">{index}</span>
       <h3 className="font-serif text-xl text-[#3e2616]">{title}</h3>
     </div>
     <div className="pl-9 border-l border-dashed border-[#3e2616]/20">

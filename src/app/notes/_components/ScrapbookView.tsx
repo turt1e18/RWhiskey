@@ -2,11 +2,11 @@
 
 import { motion, AnimatePresence } from "framer-motion";
 import { useId, useMemo, useState } from "react";
-import { LoungeNote } from "../_data/mockData";
+import type { LoungeNoteInterface } from "@/type/TastingNoteInterface";
 import { Wine } from "lucide-react";
 
 interface Props {
-  notes: LoungeNote[];
+  notes: LoungeNoteInterface[];
 }
 
 /* 정확하게 절반만 채워지는 별 (clip-path 사용, 원형 깨짐 버그 수정) */
@@ -48,7 +48,7 @@ const StarIcon = ({ size = 18, fillRatio = 1 }: { size?: number; fillRatio?: num
   );
 };
 
-const ReadOnlyStars = ({ value, size = 18 }: { value?: number; size?: number }) => {
+export const ReadOnlyStars = ({ value, size = 18 }: { value?: number; size?: number }) => {
   if (value == null) return null;
   return (
     <span className="inline-flex items-center gap-0.5">
@@ -57,7 +57,7 @@ const ReadOnlyStars = ({ value, size = 18 }: { value?: number; size?: number }) 
         const ratio = remain >= 1 ? 1 : remain >= 0.5 ? 0.5 : 0;
         return <StarIcon key={i} size={size} fillRatio={ratio} />;
       })}
-      <span className="ml-2 text-[11px] text-[#3e2616]/60 font-serif">{value.toFixed(1)}</span>
+      <span className="font-pretendard-nums ml-2 text-xs text-[#3e2616]/75">{value.toFixed(1)}</span>
     </span>
   );
 };
@@ -116,7 +116,7 @@ export const ScrapbookView = ({ notes }: Props) => {
   );
 
   return (
-    <div className="relative mx-auto flex flex-col md:flex-row w-[min(1200px,95vw)] min-h-[85vh] rounded-[14px] overflow-hidden"
+    <div className="relative mx-auto flex flex-col md:flex-row w-[min(1200px,95vw)] min-h-[85vh] md:min-h-[calc(100dvh-8.5rem)] rounded-[14px] overflow-hidden"
       style={{
         boxShadow:
           "0 30px 80px rgba(0,0,0,0.6), 0 0 0 8px #2a1810, 0 0 0 10px #1A110D",
@@ -165,7 +165,7 @@ export const ScrapbookView = ({ notes }: Props) => {
                     <p className={`font-serif text-base text-[#3e2616] truncate ${active ? "font-bold" : ""}`}>
                       {n.whiskyName || (n as any).whiskeyName || (n as any).drinkName || (n as any).nameKo || n.cocktailName || "Unknown Item"}
                     </p>
-                    <p className="text-[11px] text-[#3e2616]/50 mt-0.5">
+                    <p className="text-xs text-[#3e2616]/50 mt-0.5">
                       {n.author} · {n.createdAt ?? "—"}
                     </p>
                   </div>
@@ -197,7 +197,7 @@ export const ScrapbookView = ({ notes }: Props) => {
               className="h-full flex flex-col"
             >
               <header className="mb-5 border-b border-dotted border-[#3e2616]/40 pb-4">
-                <p className="text-[11px] uppercase tracking-[0.3em] text-[#3e2616]/50">
+                <p className="text-xs uppercase tracking-[0.3em] text-[#3e2616]/50">
                   Scrapped Note · {selected.author}
                 </p>
                 <h2 className="font-serif text-4xl text-[#3e2616] mt-2 leading-tight">
@@ -226,7 +226,7 @@ export const ScrapbookView = ({ notes }: Props) => {
                   </>
                 ) : (
                   <div>
-                    <p className="text-[11px] uppercase tracking-[0.25em] text-[#3e2616]/50 mb-3 font-serif">
+                    <p className="text-xs uppercase tracking-[0.25em] text-[#3e2616]/50 mb-3 font-serif">
                       시음 메모
                     </p>
                     <p className="text-base leading-relaxed whitespace-pre-line">{selected.memo}</p>
@@ -235,7 +235,7 @@ export const ScrapbookView = ({ notes }: Props) => {
 
                 {selected.rating != null && (
                   <div className="pt-3 border-t border-dotted border-[#3e2616]/30">
-                    <p className="text-[11px] uppercase tracking-[0.25em] text-[#3e2616]/50 mb-2 font-serif">
+                    <p className="text-xs uppercase tracking-[0.25em] text-[#3e2616]/50 mb-2 font-serif">
                       총점
                     </p>
                     <ReadOnlyStars value={selected.rating} size={18} />
@@ -285,7 +285,7 @@ const DetailField = ({
   text?: string;
 }) => (
   <div>
-    <p className="text-[11px] uppercase tracking-[0.25em] text-[#3e2616]/50 font-serif mb-2">{label}</p>
+    <p className="text-xs uppercase tracking-[0.25em] text-[#3e2616]/50 font-serif mb-2">{label}</p>
     <p className="text-base leading-relaxed text-[#3e2616]/90">
       {text || <span className="text-[#3e2616]/40 italic">기록 없음</span>}
     </p>
