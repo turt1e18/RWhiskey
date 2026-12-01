@@ -1,5 +1,5 @@
 module.exports = {
-  siteUrl: process.env.SITE_URL || "https://r-whiskey.vercel.app/",
+  siteUrl: process.env.SITE_URL || "https://turt1e18.work",
   generateRobotsTxt: true,
   generateIndexSitemap: true,
   changefreq: "weekly",

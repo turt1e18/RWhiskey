@@ -31,7 +31,7 @@ const parisienne = Parisienne({
 export const metadata: Metadata = {
   metadataBase: new URL(
     process.env.NODE_ENV === "production"
-      ? "https://your-production-url.com" // 실제 배포 시 도메인으로 변경 필요
+      ? "https://turt1e18.work" // 운영 대표 주소(www는 여기로 넘어감)
       : "http://localhost:3000"
   ),
   title: {
