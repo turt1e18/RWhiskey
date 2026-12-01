@@ -4,6 +4,7 @@ import { useState } from "react";
 import { RESEND_COOLDOWN_SEC, useCountdown } from "@/lib/useCountdown";
 import { authApi } from "@/api/whiskeyApi";
 import { toast } from "sonner";
+import { emailInputProblem } from "@/lib/emailInput";
 
 interface PasswordResetFormProps {
   onBack: () => void;
@@ -43,20 +44,23 @@ export default function PasswordResetForm({ onBack }: PasswordResetFormProps) {
 
   // 이메일 인증 코드 발송
   const handleSendCode = async () => {
-    if (!email) {
-      setError("연락처를 입력해주세요.");
+    const problem = emailInputProblem(email);
+    if (problem) {
+      setError(problem);
       return;
     }
+    const address = email.trim();
+    setEmail(address);
     setError("");
     setIsSendingCode(true);
     try {
-      const res = await authApi.sendVerificationCode(email);
+      const res = await authApi.sendVerificationCode(address);
       // 메일 발송 실패는 200 + success=false 로 온다
       if (!res.success) {
         setError("코드 발송에 실패했습니다. 잠시 후 다시 시도해 주세요.");
         return;
       }
-      setSentEmail(email);
+      setSentEmail(address);
       startResendWait(RESEND_COOLDOWN_SEC);
       toast.success("인증 코드를 보냈어요. 메일함을 확인해 주세요.");
     } catch (err: any) {
@@ -157,7 +161,7 @@ export default function PasswordResetForm({ onBack }: PasswordResetFormProps) {
         {/* Email field + Send Code Button */}
         <div className="flex flex-col gap-2">
           <label htmlFor="reset-email" className="label-style">
-            등록된 연락처
+            가입한 이메일
           </label>
           <div className="flex gap-2 items-end">
             <input
