@@ -8,9 +8,9 @@ async function fillLogin(page: Page, email: string, pw: string) {
   await page.goto("/login");
   // hydration 전에 입력하면 React가 값을 지운다(WebKit dev에서 재현) → 값이 남을 때까지 다시 입력
   await expect(async () => {
-    await page.getByLabel("연락처").fill(email);
+    await page.getByLabel("이메일", { exact: true }).fill(email);
     await page.getByLabel("비밀번호").fill(pw);
-    await expect(page.getByLabel("연락처")).toHaveValue(email, { timeout: 1000 });
+    await expect(page.getByLabel("이메일", { exact: true })).toHaveValue(email, { timeout: 1000 });
   }).toPass({ timeout: 20_000 });
 }
 

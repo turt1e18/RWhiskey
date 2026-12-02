@@ -75,8 +75,8 @@ test("SU-01~05 회원가입: 입력 검증 → 실제 메일 코드 → 오답·
   await expect(page.getByText("회원 명단에 등록되었습니다.", { exact: false })).toBeVisible();
   saveAccount({ role: "mail", email, password, name: "QA 메일", state: path.join(AUTH_DIR, "mail.json") });
 
-  await expect(page.getByLabel("연락처")).toBeVisible({ timeout: 10_000 });
-  await page.getByLabel("연락처").fill(email);
+  await expect(page.getByLabel("이메일", { exact: true })).toBeVisible({ timeout: 10_000 });
+  await page.getByLabel("이메일", { exact: true }).fill(email);
   await page.getByLabel("비밀번호").fill(password);
   await page.getByRole("button", { name: "바 방문" }).click();
   await expect(page).toHaveURL(/\/main/);

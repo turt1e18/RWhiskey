@@ -73,9 +73,9 @@ test.describe("AB 인증 우회 시험(메일 수신 제외)", () => {
 
     await page.goto("/login");
     await expect(async () => {
-      await page.getByLabel("연락처").fill(email);
+      await page.getByLabel("이메일", { exact: true }).fill(email);
       await page.getByLabel("비밀번호").fill(pw1);
-      await expect(page.getByLabel("연락처")).toHaveValue(email, { timeout: 1000 });
+      await expect(page.getByLabel("이메일", { exact: true })).toHaveValue(email, { timeout: 1000 });
     }).toPass({ timeout: 20_000 });
     const res = page.waitForResponse((r) => r.url().includes("/api/auth/login"));
     await page.getByRole("button", { name: "바 방문" }).click();

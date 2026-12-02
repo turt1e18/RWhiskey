@@ -78,7 +78,7 @@ export default function WhiskeyLoader({ messages = defaultMessages, tone = "dark
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: reduceMotion ? 0 : -6 }}
             transition={{ duration: reduceMotion ? 0 : 0.18 }}
-            className={`text-sm font-medium leading-6 text-center ${tone === "paper" ? "text-stone-700" : "text-gray-400"}`}
+            className={`text-sm font-medium leading-6 text-center ${tone === "paper" ? "text-stone-700" : "text-stone-200"}`}
           >
             {currentText}
           </motion.p>
