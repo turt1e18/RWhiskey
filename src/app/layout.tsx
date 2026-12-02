@@ -5,6 +5,7 @@ import { Analytics } from "@vercel/analytics/next";
 import { Toaster } from "sonner";
 import "@/app/globals.css";
 import AuthProvider from "@/components/AuthProvider";
+import QueuedOrderChip from "@/components/recommendations/QueuedOrderChip";
 
 const geistSans = localFont({
   src: "./fonts/GeistVF.woff",
@@ -69,6 +70,7 @@ export default function RootLayout({
       >
         <AuthProvider>
           {children}
+          <QueuedOrderChip />
           <Toaster theme="dark" position="top-center" richColors />
           <Analytics />
         </AuthProvider>
