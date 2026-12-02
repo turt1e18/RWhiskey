@@ -11,6 +11,7 @@ import { BackPill, FOCUS, LoginNeeded, NoteNav, useNoteUser } from "../../_compo
 import { ReadOnlyStars } from "../../_components/ScrapbookView";
 import { PhotoGallery } from "../../_components/NotePhotos";
 import { NOTE_PHOTO_ENABLED, parsePhotos } from "@/lib/notes/notePhoto";
+import { OperatorControls } from "./OperatorControls";
 
 const note = "mx-auto mb-6 max-w-xl rounded-xl bg-black/50 px-6 py-4 text-center text-[#fdfbf7] shadow-lg backdrop-blur-sm";
 
@@ -102,6 +103,7 @@ export default function LoungeEntryPage() {
                 </div>
               )}
               {entry && <Detail key={entry.id} entry={entry} onExpired={() => void load()} />}
+              {entry && !entry.mine && <OperatorControls id={entry.id} />}
             </>
           )}
         </main>

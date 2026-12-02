@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronRight, Lock, Share2 } from "lucide-react";
+import { ChevronRight, EyeOff, Lock, Share2 } from "lucide-react";
 import { Suspense, useEffect, useRef, type MouseEvent } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ApiResponseError } from "@/api/apiClient";
@@ -82,7 +82,9 @@ function Entries() {
                       {entry.source && "추천에서 · "}{dotDate(entry.tastedOn ?? entry.createdAt)}{entry.rating !== null && ` · ${entry.rating.toFixed(1)}점`}
                     </span>
                   </span>
-                  {entry.visibility === "PUBLIC"
+                  {entry.hidden
+                    ? <><EyeOff aria-hidden className="h-4 w-4 shrink-0 text-[#3e2616]/60" /><span className="shrink-0 text-xs text-[#3e2616]/70"><span className="sr-only">운영 검토로 라운지에서 </span>숨겨짐</span></>
+                    : entry.visibility === "PUBLIC"
                     ? <><Share2 aria-hidden className="h-4 w-4 shrink-0 text-[#3e240c]" /><span className="sr-only">라운지에 공개 중</span></>
                     : <><Lock aria-hidden className="h-4 w-4 shrink-0 text-[#3e2616]/60" /><span className="sr-only">나만 보기</span></>}
                   <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-[#3e2616]/60 transition-transform group-hover:translate-x-1" />

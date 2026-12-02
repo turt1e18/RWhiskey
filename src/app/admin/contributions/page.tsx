@@ -6,6 +6,7 @@ import {contributionAdminApi,type AdminSummary,type ContributionStatus} from '@/
 import {PaperPage} from '@/components/PaperPage';
 import {fieldLabel,statusLabel} from '@/lib/contribution/contribution';
 import {useAuthStore} from '@/store/authStore';
+import {AdminSwitch} from '../_components/AdminSwitch';
 
 const tabs:{value:ContributionStatus|undefined;label:string}[]=[{value:undefined,label:'처리할 것 전체'},{value:'SUBMITTED',label:'새로 들어옴'},
   {value:'NEEDS_INFO',label:'추가 정보 대기'},{value:'HELD',label:'보류'},{value:'DECIDED',label:'반영 대기'},{value:'APPLY_FAILED',label:'반영 실패'}];
@@ -26,7 +27,8 @@ export default function AdminContributionsPage(){
 
   if(!isInitialized)return <PaperPage title="불러오는 중"><p role="status" className="text-sm">불러오는 중…</p></PaperPage>;
   if(!isAuthenticated||state==='hidden')return <PaperPage title="페이지를 찾을 수 없어요"><p className="text-sm">주소를 다시 확인해 주세요.</p></PaperPage>;
-  return <PaperPage title="제보 확인" wide back={{href:'/main',label:'Home'}}>
+  return <PaperPage title="위스키 정보 제보" wide back={{href:'/main',label:'Home'}}>
+    <AdminSwitch active="contributions"/>
     <div role="tablist" aria-label="상태" className="flex flex-wrap gap-2">{tabs.map(t=><button key={t.label} role="tab" aria-selected={tab===t.value}
       onClick={()=>setTab(t.value)} className={`min-h-11 rounded-sm border px-3 text-[13px] ${tab===t.value?'border-[#2d2017] bg-[#4a3728]/10 font-bold':'border-[#4a3728]/30'}`}>{t.label}</button>)}</div>
     {state==='error'&&<p role="alert" className="mt-4 text-sm text-red-800">불러오지 못했어요. 다시 시도하세요.</p>}
