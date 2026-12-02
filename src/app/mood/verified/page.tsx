@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import WishButton from "@/components/recommendations/WishButton";
 import { NOTES_V2, noteWriteHref } from "@/lib/notes/flag";
 import { motion, useReducedMotion } from "framer-motion";
@@ -176,6 +177,7 @@ export default function VerifiedWhiskeyPreviewPage() {
   const [showForm, setShowForm] = useState(true);
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const uid = useAuthStore((state) => state.user?.uid ?? undefined);
+  const router = useRouter();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const isInitialized = useAuthStore((state) => state.isInitialized);
   const fetchUser = useAuthStore((state) => state.fetchUser);
@@ -789,9 +791,22 @@ export default function VerifiedWhiskeyPreviewPage() {
         </motion.section>
       )}
       </div>
-      <WhiskeyLoadingOverlay active={loading || v3.busy} messages={orderMessages} />
+      <WhiskeyLoadingOverlay active={loading || v3.busy || Boolean(v3.queued && !v3.queued.done)} messages={orderMessages}
+        queue={v3.queued?.status ?? v3.waiting} title={v3.queued ? "주문을 받았어요" : undefined}
+        actions={v3.queued && !v3.queued.done ? (<>
+          <button type="button" onClick={() => { v3.leaveQueued(); router.push("/main"); }}
+            className="rounded-sm bg-[#efe2c9] px-4 py-2.5 text-sm font-semibold text-stone-900 hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300">
+            다른 거 보고 올게요
+          </button>
+          {v3.queued.status?.phase !== "RUNNING" && <button type="button" onClick={() => void v3.cancelQueued()} disabled={v3.cancelling}
+            className="disabled:opacity-60 rounded-sm border border-stone-400 px-4 py-2 text-sm text-stone-100 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300">
+            {v3.cancelling ? "취소하는 중…" : "주문 취소"}
+          </button>}
+          <p role="status" className="text-sm leading-6 text-amber-200">{v3.cancelNote ?? ""}</p>
+          <p className="text-xs leading-5 text-stone-300">다른 화면에 있어도 준비되면 오른쪽 아래 표시와 알림으로 알려 드려요. 추천 횟수는 결과가 나왔을 때만 사용해요.</p>
+        </>) : undefined} />
       {/* 로딩 화면이 닫힌 뒤에만 띄워 두 겹으로 겹치지 않게 한다. 복구를 누르면 안내가 비워지고 로딩 화면으로 넘어간다. */}
-      {noticeKind && v3.message && noticeKey !== dismissedNotice && !loading && !v3.busy && (
+      {noticeKind && v3.message && noticeKey !== dismissedNotice && !loading && !v3.busy && !(v3.queued && !v3.queued.done) && (
         <OrderNoticeModal kind={noticeKind} message={v3.message}
           onRecover={() => void v3.run()} onClose={() => setDismissedNotice(noticeKey)} />
       )}

@@ -25,6 +25,8 @@ export interface V3Response {
   code?: string | null;
   nextAction: 'NONE' | 'RECOVER' | 'EDIT_REQUEST' | 'NEW_REQUEST' | 'LOGIN';
   operationId?: string | null;
+  /** 대기열 순번(비동기 접수·대기열 초과 응답에만). */
+  queue?: { phase: 'WAITING' | 'RUNNING' | 'DONE' | 'UNKNOWN' | 'FULL'; ahead: number; estimatedSeconds: number; operationId?: string } | null;
   recommendationId?: number | null;
   historicalRecordId?: number | null;
   selected?: WhiskeyVerifiedRecommendationResponse['selected'];

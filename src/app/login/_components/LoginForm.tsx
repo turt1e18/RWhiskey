@@ -75,7 +75,7 @@ export default function LoginForm({ onSignup, onReset }: LoginFormProps) {
         {/* Email field */}
         <div className="flex flex-col gap-2">
           <label htmlFor="login-email" className="label-style">
-            연락처
+            이메일
           </label>
           <input
             id="login-email"
