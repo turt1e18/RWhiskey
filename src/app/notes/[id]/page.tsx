@@ -94,14 +94,14 @@ export default function NoteDetailPage() {
           ) : (
             <div className="mt-4">
               <p className="text-xs text-[#3e2616]/70">
-                {entry.status === "WISH" ? "마실 목록" : "마신 기록"} · {entry.visibility === "PUBLIC" ? "라운지에 공개 중" : "나만 보기"} · 기록한 날 {dotDate(entry.createdAt)}
+                {entry.status === "WISH" ? "마실 목록" : "마신 기록"} · {entry.hidden ? "운영 검토로 숨겨짐" : entry.visibility === "PUBLIC" ? "라운지에 공개 중" : "나만 보기"} · 기록한 날 {dotDate(entry.createdAt)}
               </p>
               {justSaved && (
                 <div role="status" className="mt-3 flex items-start gap-3 rounded-sm bg-[#3e2616]/10 p-3">
                   <CheckCircle2 aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-[#3e2616]" />
                   <p className="text-sm leading-6">
                     <span className="block font-bold">기록을 저장했어요</span>
-                    <span className="text-[#3e2616]/80">{entry.visibility === "PUBLIC" ? "라운지에도 공개돼 있어요. 언제든 수정할 수 있어요." : "나만 볼 수 있어요. 언제든 수정할 수 있어요."}</span>
+                    <span className="text-[#3e2616]/80">{entry.hidden ? "운영 검토로 숨겨진 상태라 라운지에는 보이지 않아요." : entry.visibility === "PUBLIC" ? "라운지에도 공개돼 있어요. 언제든 수정할 수 있어요." : "나만 볼 수 있어요. 언제든 수정할 수 있어요."}</span>
                   </p>
                 </div>
               )}
@@ -112,7 +112,7 @@ export default function NoteDetailPage() {
                     : `기록은 저장했지만 사진 ${photoNotice.failed}장은 올리지 못했어요. 사진 칸의 '사진 추가'로 다시 골라 주세요.`}
                 </p>
               )}
-              {entry.hidden && <p role="status" className="mt-3 rounded border border-[#4a3728]/40 p-3 text-sm leading-6">운영 검토로 라운지에서 숨겨졌어요. 나에게만 보여요.</p>}
+              {entry.hidden && <p role="status" className="mt-3 rounded border border-[#4a3728]/40 p-3 text-sm leading-6">다른 회원의 신고를 운영진이 확인해 라운지에서 숨겼어요. 이 기록은 나에게는 그대로 남아요. 내용을 고쳐도 자동으로 다시 공개되지는 않아요.</p>}
               <dl>
                 <Row name="마신 날" value={entry.tastedOn ? dotDate(entry.tastedOn) : null} />
                 <Row name="마신 방법" value={entry.serving ? SERVING_LABELS[entry.serving] : null} />
