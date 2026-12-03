@@ -1,9 +1,15 @@
 # *
 User-agent: *
 Allow: /
+Disallow: /account
+Disallow: /admin
+Disallow: /notes
+Disallow: /contribute
+Disallow: /login
+Disallow: /mood/verified
 
 # Host
-Host: https://r-whiskey.vercel.app/
+Host: https://turt1e18.work
 
 # Sitemaps
-Sitemap: https://r-whiskey.vercel.app/sitemap.xml
+Sitemap: https://turt1e18.work/sitemap.xml
