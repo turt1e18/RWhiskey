@@ -22,13 +22,14 @@ export async function authorizeLegacyProvider(req: Request, purpose: "GEMINI" | 
   if (req.headers.get("cookie")) headers.set("Cookie", req.headers.get("cookie")!);
   if (req.headers.get("x-xsrf-token")) headers.set("X-XSRF-TOKEN", req.headers.get("x-xsrf-token")!);
   // refund=true: 제공자 호출이 실패했을 때 BE가 이 접수에서 차감한 1회만 되돌린다(BE가 접수당 한 번만 허용).
-  const release = async (options?: { refund?: boolean }) => {
+  const release = async (options?: { refund?: boolean; fallback?: string }) => {
     clearTimeout(timeout);
     req.signal.removeEventListener("abort", disconnected);
     if (lease) {
       const refund = options?.refund === true;
       try {
-        await fetch(base.replace(/\/$/, "") + "/api/recommendations/legacy/admission/" + lease + (refund ? "?refund=true" : ""),
+        const fallback = !refund && options?.fallback ? "?fallback=" + encodeURIComponent(options.fallback) : "";
+        await fetch(base.replace(/\/$/, "") + "/api/recommendations/legacy/admission/" + lease + (refund ? "?refund=true" : fallback),
           { method: "DELETE", headers, signal: AbortSignal.timeout(refund ? 3000 : 1000), cache: "no-store", redirect: "error" });
       } catch { /* Lease expires if BE is unavailable. A failed refund is not retried. */ }
     }
