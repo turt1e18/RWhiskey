@@ -1,4 +1,4 @@
-import { catalogEnabled, catalogPrompt, catalogSchema, fetchCandidates, fetchRecipe, pickedId, fallbackPick, catalogTexts, type CatalogCandidates } from "@/server/cocktailCatalog";
+import { catalogEnabled, catalogPrompt, catalogSchema, fetchCandidates, fetchRecipe, catalogPick, catalogTexts, type CatalogCandidates } from "@/server/cocktailCatalog";
 import { authorizeLegacyProvider, legacyProviderError, LegacyProviderFailure } from "@/server/legacyProviderGuard";
 import { cocktailMismatch } from "@/lib/cocktailValidation";
 import { GoogleGenAI, Type } from "@google/genai";
@@ -210,6 +210,7 @@ export async function POST(req: Request) {
   let permit: Awaited<ReturnType<typeof authorizeLegacyProvider>>;
   try { permit = await authorizeLegacyProvider(req, "GEMINI"); } catch (error) { return legacyProviderError(error); }
   let succeeded = false;
+  let fallback: string | undefined;
   const body = await req.json();
   const data = body.data;
   const type = body.type;
@@ -301,6 +302,7 @@ ${mainTasteTag ? `Priority Taste: ${mainTasteTag} (This is the most important fa
     }
 
     let response: Awaited<ReturnType<typeof ai.models.generateContent>> | undefined;
+    let providerFailed = false;
     try {
       response = await ai.models.generateContent({
         model: "gemini-2.5-flash-lite",
@@ -316,6 +318,7 @@ ${mainTasteTag ? `Priority Taste: ${mainTasteTag} (This is the most important fa
     } catch (error) {
       // 카탈로그 경로는 Gemini가 실패해도 검수된 후보로 응답한다. 사용자가 끊은 경우는 그대로 실패.
       if (!catalogFound || permit.signal?.aborted) throw error;
+      providerFailed = true;
     }
 
     let resultText: any = catalogFound ? (response?.text?.toString() ?? "") : response?.text?.toString();
@@ -324,7 +327,9 @@ ${mainTasteTag ? `Priority Taste: ${mainTasteTag} (This is the most important fa
       const parsed = catalogFound ? (() => { try { return safeJsonParse(resultText); } catch { return null; } })() : safeJsonParse(resultText);
       if (catalogFound) {
         // 고른 id가 후보 밖이거나 Gemini가 실패하면 후보 첫 번째로 대신한다. 레시피를 못 읽으면 내보내지 않는다(횟수는 아래에서 되돌린다).
-        const pickId = pickedId(parsed, catalogFound) ?? fallbackPick(catalogFound);
+        const pick = catalogPick(parsed, catalogFound, providerFailed);
+        const pickId = pick.id;
+        fallback = pick.fallback;
         const recipe = await fetchRecipe(req, pickId);
         if (!recipe) throw new LegacyProviderFailure("COCKTAIL_MISMATCH", 502);
         // 고른 이유·맛 노트는 AI가 아니라 검수된 정보로 만든다.
@@ -348,6 +353,7 @@ ${mainTasteTag ? `Priority Taste: ${mainTasteTag} (This is the most important fa
     return legacyProviderError(error);
   } finally {
     // 접수 때 BE가 차감한 1회를, 결과를 못 만들었을 때만 되돌린다.
-    await permit.release({ refund: !succeeded });
+    // 결과는 냈지만 AI 대신 첫 후보로 고른 경우 사유만 BE 운영 집계로 넘긴다(사용자 정보 없음).
+    await permit.release({ refund: !succeeded, fallback: succeeded ? fallback : undefined });
   }
 }

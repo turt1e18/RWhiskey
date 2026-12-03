@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { catalogPrompt, catalogSchema, catalogTexts, fallbackPick, pickedId } from './cocktailCatalog';
+import { catalogPrompt, catalogSchema, catalogTexts, fallbackPick, pickedId, catalogPick } from './cocktailCatalog';
 
 const cand = { id: 3, nameKo: '다이키리', baseSpirit: '럼', abvPercent: 22, carbonated: false, tasteTags: ['SOUR'] };
 const found = { candidates: [cand], relaxed: ['TASTE'], unverifiedDislikes: [] };
@@ -43,4 +43,11 @@ test('완화한 조건은 맞았다고 말하지 않는다', () => {
   const t = catalogTexts({ preferredTaste: ['달콤한 (Sweet)'], strength: 'strong' }, cand, recipe, ['TASTE', 'STRENGTH']);
   assert.ok(!t.bartenderMessage.includes('달콤') && !t.bartenderMessage.includes('진한'));
   assert.ok(t.bartenderMessage.includes('정해 주신 조건'));
+});
+
+test('catalogPick reports why it fell back to the first candidate', () => {
+  assert.deepEqual(catalogPick({ cocktailId: 3 }, found, false), { id: 3 });
+  assert.deepEqual(catalogPick(null, found, true), { id: 3, fallback: 'PROVIDER_FAILED' });
+  assert.deepEqual(catalogPick(null, found, false), { id: 3, fallback: 'RESPONSE_INVALID' });
+  assert.deepEqual(catalogPick({ cocktailId: 99 }, found, false), { id: 3, fallback: 'PICK_OUT_OF_LIST' });
 });

@@ -77,6 +77,14 @@ const tasteKey = (label: unknown) => String(label).match(/\(([A-Za-z]+)\)/)?.[1]
 /** Gemini를 쓰지 못할 때: 후보 목록의 첫 칵테일을 고른다. */
 export const fallbackPick = (found: CatalogCandidates): number => found.candidates[0].id;
 
+/** AI가 고른 id, 못 고르면 첫 후보와 그 사유 코드(운영 집계용, BE OpsFailureMonitor의 코드와 같다). */
+export function catalogPick(parsed: unknown, found: CatalogCandidates, providerFailed: boolean): { id: number; fallback?: string } {
+  const id = pickedId(parsed, found);
+  if (id != null) return { id };
+  const fallback = providerFailed ? "PROVIDER_FAILED" : parsed ? "PICK_OUT_OF_LIST" : "RESPONSE_INVALID";
+  return { id: fallbackPick(found), fallback };
+}
+
 /**
  * 고른 이유와 맛 노트는 AI가 쓰지 않고, 검수된 레시피와 손님 조건만으로 만든다.
  * 레시피에 없는 맛·향·역사를 지어내지 않기 위해서다.
