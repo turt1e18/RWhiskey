@@ -1,3 +1,7 @@
+// 로그인해야 쓰는 화면은 검색 결과에 낼 내용이 없다. 사이트맵에서 빼고 크롤링도 막는다.
+// robots.txt 는 접근 제어가 아니다 — 실제 보호는 BE 인증(anyRequest().authenticated())이 한다.
+const PRIVATE_PATHS = ["/account", "/admin", "/notes", "/contribute", "/login", "/mood/verified"];
+
 module.exports = {
   siteUrl: process.env.SITE_URL || "https://turt1e18.work",
   generateRobotsTxt: true,
@@ -5,12 +9,15 @@ module.exports = {
   changefreq: "weekly",
   priority: 0.7,
   sitemapSize: 5000,
-  exclude: ["/admin/*", "/private", "/mood/verified"],
+  exclude: PRIVATE_PATHS.flatMap((p) => [p, `${p}/*`]),
+  // 칵테일 주문 화면은 동적 렌더링이라 빌드 목록에 잡히지 않는다(운영 사이트맵에도 없었음).
+  additionalPaths: async (config) => [await config.transform(config, "/cocktail")],
   robotsTxtOptions: {
     policies: [
       {
         userAgent: "*",
-        allow: "/"
+        allow: "/",
+        disallow: PRIVATE_PATHS
       }
     ],
     additionalSitemaps: []

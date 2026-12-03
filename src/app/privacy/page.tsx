@@ -7,6 +7,8 @@ export const metadata: Metadata = { title: "개인정보처리방침" };
 // shortcut: 코드에서 확인한 실제 처리 기준으로 쓴 문안이다. 법적 검토는 받지 않았다.
 const H = "font-serif text-base font-bold mt-6 mb-2";
 const P = "text-sm leading-relaxed";
+// 오류 추적(Sentry)은 운영 DSN을 넣었을 때만 동작한다. 실제 수집과 문안이 어긋나지 않게 같은 값으로 표시를 켠다.
+const SENTRY_ENABLED = Boolean(process.env.NEXT_PUBLIC_SENTRY_DSN);
 
 export default function PrivacyPage() {
   return (
@@ -20,6 +22,7 @@ export default function PrivacyPage() {
         {NOTE_PHOTO_ENABLED && <li><strong>시음 기록 사진(선택):</strong> 이용자가 올린 사진(기록당 최대 3장) — 시음 기록에 사진 첨부, 공개한 기록은 라운지에 표시. 올릴 때 촬영 위치 등 사진 속 부가 정보는 지우고 크기를 줄여 저장합니다.</li>}
         <li><strong>위스키 정보 알려주기:</strong> 알려준 항목과 내용, 출처 종류·출처 주소, 덧붙인 말, 추가 정보 요청에 대한 답변 — 위스키 정보 확인과 반영</li>
         <li><strong>자동 생성:</strong> 로그인 유지를 위한 세션 쿠키, 서버 접속 기록(호스팅 업체 기록 포함) — 보안과 장애 대응</li>
+        {SENTRY_ENABLED && <li><strong>자동 생성(오류 정보):</strong> 화면이나 서버에서 오류가 났을 때 오류 내용, 오류가 난 화면 주소(기록 번호 등 식별 값은 지움), 브라우저·운영체제 종류, 서비스 버전 — 오류 확인과 수정. 이메일·닉네임·입력한 내용·쿠키는 보내지 않고 IP 주소는 저장하지 않습니다.</li>}
         <li><strong>자동 생성(일시):</strong> 접속 IP 주소 — 로그인·인증 코드 시도 횟수 제한. 15분~24시간 뒤 자동으로 지워집니다.</li>
       </ul>
       <p className={`${P} mt-2`}>가입 화면의 선택 동의 항목(연령대·성별 등)은 현재 수집하지 않습니다.</p>
@@ -32,6 +35,7 @@ export default function PrivacyPage() {
         <li>위스키 정보 제보는 위스키 정보에 반영된 사실 값(도수 등)과 운영자 처리 이력을 남기고, 이용자가 쓴 내용·덧붙인 말·출처 주소·답변은 탈퇴 30일 뒤 함께 지웁니다.</li>
         <li>필수 동의(만 19세 이상 확인 포함) 일시와 약관 버전은 동의 증빙을 위해 식별 정보를 지운 계정 기록과 함께 보관합니다.</li>
         <li>이메일 인증 코드는 5분, 인증 완료 표시는 30분 뒤 자동으로 지워집니다.</li>
+        {SENTRY_ENABLED && <li>오류 정보는 오류 추적 서비스(Sentry)에 30일 동안 보관된 뒤 자동으로 지워집니다.</li>}
         <li>관계 법령이 보존을 요구하는 기록은 그 기간 동안만 보관합니다.</li>
       </ul>
 
@@ -41,9 +45,10 @@ export default function PrivacyPage() {
         <li><strong>Google (Gemini API):</strong> 추천 요청 조건 — AI 추천 생성. 이메일·닉네임은 보내지 않습니다.</li>
         <li><strong>Google (검색 API):</strong> 추천된 위스키·칵테일 이름 — 사진 검색</li>
         <li><strong>Resend:</strong> 이메일 주소 — 인증 코드 메일 발송</li>
-        <li><strong>Vercel, Railway:</strong> 화면·서버·데이터베이스 호스팅</li>
+        <li><strong>Vercel, Railway:</strong> 화면·서버·데이터베이스 호스팅. Vercel은 쿠키 없이 방문 통계(방문한 화면, 유입 경로, 기기·브라우저 종류, 국가)를 집계합니다.</li>
         {NOTE_PHOTO_ENABLED && <li><strong>Cloudflare (R2):</strong> 시음 기록 사진 — 사진 파일 보관(비공개 저장소, 짧은 기한의 주소로만 표시)</li>}
-        <li><strong>Slack:</strong> 서버 오류 알림(개인정보를 담지 않는 오류 번호만 전송)</li>
+        {SENTRY_ENABLED && <li><strong>Sentry (Functional Software, Inc., 미국):</strong> 오류 정보 — 서비스 오류 확인과 수정. 오류가 날 때 네트워크로 전송하며 30일 보관합니다. 광고 차단 기능 등으로 전송을 막아도 서비스 이용에는 지장이 없습니다.</li>}
+        <li><strong>Slack:</strong> 서버 오류·처리 실패 알림(개인정보 없이 오류 번호·원인 분류·실패 종류와 건수만 전송)</li>
       </ul>
 
       <h2 className={H}>4. 이용자의 권리</h2>
