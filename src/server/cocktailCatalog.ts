@@ -5,7 +5,7 @@ export interface CatalogRecipe { id: number; nameKo: string; nameEn?: string | n
 
 export const catalogEnabled = () => process.env.COCKTAIL_CATALOG_ENABLED === "true";
 
-function backendBase() {
+export function backendBase() {
   return (process.env.API_BASE_URL || process.env.NEXT_PUBLIC_API_BASE_URL ||
     (process.env.NODE_ENV === "development" ? "http://127.0.0.1:8080" : "")).replace(/\/$/, "");
 }
