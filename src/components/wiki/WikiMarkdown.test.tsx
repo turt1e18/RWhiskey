@@ -38,3 +38,10 @@ test("U-3 links, tables and footnotes", () => {
   assert.ok(out.includes(`id="${ref![1]}"`) && out.includes(`href="#${ref![2]}"`), "round trip");
   assert.ok(out.includes("각주") && out.includes("본문 1번 각주로 돌아가기"));
 });
+
+test("U-9 굵게 끝이 문장부호여도 바로 뒤 한글과 붙어 있으면 굵게(CJK 규칙), 다른 표기는 그대로", () => {
+  const out = html("**셰리 캐스크(Sherry Cask)**는 · **'셰리'**를 · **굵게.**다음 · **굵게**한글 · **bold**text · 2*3*4 · *기울임*체");
+  for (const s of ["셰리 캐스크(Sherry Cask)", "'셰리'", "굵게.", "굵게", "bold"]) assert.ok(out.includes(`<strong>${s.replace(/'/g, "&#x27;")}</strong>`), s);
+  assert.ok(out.includes("2<em>3</em>4") || out.includes("2*3*4"), "숫자 사이 별표는 기존과 같게");
+  assert.ok(out.includes("<em>기울임</em>체"));
+});

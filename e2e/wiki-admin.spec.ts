@@ -365,10 +365,10 @@ test.describe("WA 위키 관리자", () => {
     await page.getByRole("button", { name: /출처 추가/ }).click();
     await page.getByLabel("제목", { exact: true }).fill("주소 없는 출처");
     await page.locator("#wk-sources").getByLabel("확인일", { exact: true }).fill("");
-    await expect(page.getByText(/주소·확인일이 비어 있어요/)).toBeVisible();
+    await expect(page.getByText(/주소·확인일·종류가 비어 있어요/)).toBeVisible();
     await bar.getByRole("button", { name: "공개하기…" }).click();
     d = page.getByRole("dialog", { name: "공개하기" });
-    await expect(d).toContainText("⚠ 출처 1에 주소·확인일이 없어요");
+    await expect(d).toContainText("⚠ 출처 1에 주소·확인일·종류가 없어요");
     await expect(d.getByRole("button", { name: "개정판 1 공개" })).toBeEnabled();
     await d.getByRole("button", { name: "출처 1 채우러 가기" }).click();
     await expect(page.locator("#wk-src-0-url")).toBeFocused();

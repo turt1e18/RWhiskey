@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { ApiResponseError } from "@/api/apiClient";
 import type { AdminArticle } from "@/api/wikiAdminApi";
-import { emptyForm, errorText, fromArticle, isCsrfExpired, persist, publishChecks, slugFromEnglish, sourceWarnings, stash, unstash, dropStash, type EditorForm } from "./editor";
+import { emptyForm, errorText, fromArticle, isCsrfExpired, persist, publishChecks, slugFromEnglish, sourceGaps, sourceWarnings, stash, unstash, dropStash, type EditorForm } from "./editor";
 import { requestLabel, sectionOf } from "./requests";
 
 const article = (over: Partial<AdminArticle> = {}): AdminArticle => ({
@@ -92,4 +92,13 @@ test("U-4 failing checks point at a field; source gaps warn without blocking; CS
   assert.match(errorText(csrf), /다시 눌러/);
   assert.equal(errorText(new ApiResponseError(403, {}, "")), "운영자 권한이 없어요.");
   assert.match(errorText(new ApiResponseError(401, {}, "")), /로그인이 끝나/);
+});
+
+test("출처 빈칸 문구: 종류가 비면 '종류가', 받침 있는 낱말로 끝나면 '이'", () => {
+  const s = { title: "책", publisher: "", url: "", kind: "", checkedAt: "" };
+  assert.equal(sourceGaps(s), "주소·확인일·종류가");
+  assert.equal(sourceGaps({ ...s, kind: "MEDIA" }), "주소·확인일이");
+  assert.equal(sourceGaps({ ...s, url: "https://a.b", checkedAt: "2026-12-09" }), "종류가");
+  assert.equal(sourceGaps({ ...s, url: "https://a.b", checkedAt: "2026-12-09", kind: "LAW" }), "");
+  assert.deepEqual(sourceWarnings({ ...emptyForm(), sources: [{ ...s, url: "https://a.b", checkedAt: "2026-12-09" }] }), [{ text: "출처 1에 종류가 없어요", n: 1, field: "wk-src-0-kind" }]);
 });

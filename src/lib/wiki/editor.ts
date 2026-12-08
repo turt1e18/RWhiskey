@@ -97,12 +97,19 @@ export function publishChecks(f: EditorForm, publicSlugs: Set<string>, sections:
 /** Gaps that do not block publishing but make a source hard to check (design F-7 출처). Numbers follow the form rows. */
 export function sourceWarnings(f: EditorForm): { text: string; n: number; field: string }[] {
   return f.sources.flatMap((s, i) => {
-    if (!s.title.trim()) return [];
-    const noUrl = !s.url.trim();
-    const miss = [noUrl && '주소', !s.checkedAt && '확인일', !s.kind && '종류'].filter(Boolean);
-    const field = noUrl ? 'url' : !s.checkedAt ? 'date' : 'kind';
-    return miss.length ? [{ text: `출처 ${i + 1}에 ${miss.join('·')}이 없어요`, n: i + 1, field: `wk-src-${i}-${field}` }] : [];
+    const gaps = sourceGaps(s);
+    if (!s.title.trim() || !gaps) return [];
+    const field = !s.url.trim() ? 'url' : !s.checkedAt ? 'date' : 'kind';
+    return [{ text: `출처 ${i + 1}에 ${gaps} 없어요`, n: i + 1, field: `wk-src-${i}-${field}` }];
   });
+}
+
+/** Empty source fields with their particle, e.g. "주소·종류가" ("" when none): 이/가 follows the last word's final consonant. */
+export function sourceGaps(s: SourceInput): string {
+  const miss = [!s.url.trim() && '주소', !s.checkedAt && '확인일', !s.kind && '종류'].filter((x): x is string => !!x);
+  if (!miss.length) return '';
+  const c = miss[miss.length - 1].slice(-1).charCodeAt(0) - 0xac00;
+  return `${miss.join('·')}${c >= 0 && c < 11172 && c % 28 ? '이' : '가'}`;
 }
 
 /** When GET /api/auth/me itself fails after a CSRF denial: no new cookie, so "press again" would fail again. */

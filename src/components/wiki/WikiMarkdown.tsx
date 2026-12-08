@@ -1,6 +1,8 @@
 import Link from "next/link";
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
+// Korean: "**셰리(Sherry)**는" — CommonMark will not close ** after punctuation when a Hangul letter follows; this plugin relaxes that for CJK.
+import remarkCjkFriendly from "remark-cjk-friendly";
 import type { ReactElement } from "react";
 import { bySection, type WikiFigureData } from "@/lib/wiki/figures";
 import { WikiFigure } from "./WikiFigure";
@@ -66,7 +68,7 @@ export function renderWikiMarkdown(md: string, figures: WikiFigureData[] = []): 
   const body = Markdown({
     children: md,
     skipHtml: true,
-    remarkPlugins: [remarkGfm, headings(toc)],
+    remarkPlugins: [remarkGfm, remarkCjkFriendly, headings(toc)],
     remarkRehypeOptions: {
       footnoteLabel: "각주",
       footnoteLabelTagName: "h2",

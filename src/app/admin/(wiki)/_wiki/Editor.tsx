@@ -10,7 +10,7 @@ import { rememberPath } from "@/lib/loginRedirect";
 import { day } from "@/lib/wiki/format";
 import {
   CTA_OPTIONS, CSRF_NOT_REFRESHED, dropStash, emptyForm, errorText, fromArticle, fromRevision, isCsrfExpired, persist, publishChecks, sameForm, slugFromEnglish,
-  SOURCE_KIND_OPTIONS, sourceWarnings, stash, STATUS_LABEL, toDraft, TYPE_OPTIONS, unstash, type EditorForm,
+  SOURCE_KIND_OPTIONS, sourceGaps, sourceWarnings, stash, STATUS_LABEL, toDraft, TYPE_OPTIONS, unstash, type EditorForm,
 } from "@/lib/wiki/editor";
 import { renderWikiMarkdown } from "@/components/wiki/WikiMarkdown";
 import { WikiArticleDoc, type WikiDocData } from "@/components/wiki/WikiArticleDoc";
@@ -517,16 +517,16 @@ function Fields({ f, set, isNew, published, items, selfId, categories, figures }
                 <label className="text-xs text-[#3e2a1e]">제목<input id={`wk-src-${i}-title`} className="wk-field mt-0.5" value={s.title} maxLength={200} onChange={(e) => setSource(i, "title", e.target.value)} /></label>
                 <label className="text-xs text-[#3e2a1e]">발행처<input id={`wk-src-${i}-publisher`} className="wk-field mt-0.5" value={s.publisher} maxLength={100} onChange={(e) => setSource(i, "publisher", e.target.value)} /></label>
                 <label className="text-xs text-[#3e2a1e] sm:col-span-2">주소(URL)<input id={`wk-src-${i}-url`} type="url" className="wk-field mt-0.5" value={s.url} maxLength={500} onChange={(e) => setSource(i, "url", e.target.value)} placeholder="https://" /></label>
-                <label className="text-xs text-[#3e2a1e]">종류<select id={`wk-src-${i}-kind`} className="wk-field mt-0.5" value={s.kind} onChange={(e) => setSource(i, "kind", e.target.value)}><option value="">종류 선택</option>{SOURCE_KIND_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+                <label className="text-xs text-[#3e2a1e]">종류<select id={`wk-src-${i}-kind`} className="wk-field mt-0.5" value={s.kind} onChange={(e) => setSource(i, "kind", e.target.value)}><option value="">종류 선택 (권장)</option>{SOURCE_KIND_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
                 <label className="text-xs text-[#3e2a1e]">확인일<input id={`wk-src-${i}-date`} type="date" className="wk-field mt-0.5" value={s.checkedAt} onChange={(e) => setSource(i, "checkedAt", e.target.value)} /></label>
               </div>
-              {s.title.trim() && (!s.url.trim() || !s.checkedAt || !s.kind) && (
-                <p className="mt-1 text-xs text-[#7a4a1d]">⚠ {[!s.url.trim() && "주소", !s.checkedAt && "확인일", !s.kind && "종류"].filter(Boolean).join("·")}이 비어 있어요. 공개는 할 수 있지만, 주소·확인한 날짜·종류가 있어야 독자가 출처를 믿고 직접 확인할 수 있어요.</p>
+              {s.title.trim() && sourceGaps(s) && (
+                <p className="mt-1 text-xs text-[#7a4a1d]"><span aria-hidden="true">⚠ </span><span className="sr-only">주의: </span>{sourceGaps(s)} 비어 있어요. 공개는 할 수 있지만, 주소·확인일·종류가 있어야 독자가 출처를 믿고 직접 확인할 수 있어요.</p>
               )}
             </li>
           ))}
         </ol>
-        <button id="wk-source-add" type="button" onClick={() => set("sources", [...f.sources, { title: "", publisher: "", url: "", kind: "LAW", checkedAt: today() }])} className={`mt-2 ${btnText}`}>+ 출처 추가 (확인일은 오늘로 채워져요)</button>
+        <button id="wk-source-add" type="button" onClick={() => set("sources", [...f.sources, { title: "", publisher: "", url: "", kind: "", checkedAt: today() }])} className={`mt-2 ${btnText}`}>+ 출처 추가 (확인일은 오늘로 채워져요)</button>
       </fieldset>
       {figures}
       <details open={isNew} className="wk-toc rounded border border-[#3e2a1e]/20">
