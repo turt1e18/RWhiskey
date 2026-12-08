@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/store/authStore";
@@ -49,12 +50,41 @@ export function CorrectionButton({ slug, className, label = "이 문서의 정�
   const { isAuthenticated, isInitialized } = useAuthStore();
   const router = useRouter();
   const [ask, setAsk] = useState(false);
+  const operator = useIsOperator();
   const target = `/contribute/wiki/${slug}`;
+  if (operator) return null; // operators edit the document itself (OperatorEditLink)
   return (
     <>
       <button type="button" className={className} onClick={() => (isAuthenticated || !isInitialized ? router.push(target) : setAsk(true))}>{label}</button>
       {ask && <LoginFirst target={target} onClose={() => setAsk(false)} />}
     </>
+  );
+}
+
+/** Operator-only shortcuts; the BE checks the operator on every /api/admin call, so a wrongly shown link opens nothing. */
+function useIsOperator() {
+  const { user, isInitialized } = useAuthStore();
+  return isInitialized && !!user?.operator;
+}
+
+const OP_CHIP = "inline-flex min-h-11 items-center gap-1.5 rounded border border-dashed border-[#7a4a1d]/70 px-3 text-sm font-semibold text-[#7a4a1d] hover:bg-[#7a4a1d]/5";
+const OpTag = () => <span className="text-[13px] font-normal text-[#5c4a39]">[운영자]</span>;
+
+/** The public API carries no id, so the admin list resolves the slug and opens the editor. */
+export function OperatorEditLink({ slug }: { slug: string }) {
+  if (!useIsOperator()) return null;
+  return <p className="mt-3"><Link href={`/admin/wiki?q=${encodeURIComponent(slug)}`} className={OP_CHIP}><OpTag />이 문서 편집 →</Link></p>;
+}
+
+export function OperatorHomeLinks() {
+  if (!useIsOperator()) return null;
+  return (
+    // One tag for both links keeps them on one line at 320px, so the search box stays above the fold.
+    <div role="group" aria-label="운영자 바로가기" className="mb-5 flex flex-wrap items-center gap-2">
+      <OpTag />
+      <Link href="/admin/wiki/new" className={OP_CHIP}>새 문서 쓰기</Link>
+      <Link href="/admin/wiki" className={OP_CHIP}>문서 관리</Link>
+    </div>
   );
 }
 

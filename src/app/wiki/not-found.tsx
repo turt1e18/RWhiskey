@@ -1,12 +1,11 @@
 import { getHome } from "@/server/wiki";
-import { CategoryChips, Paper, SearchBox, SkipLink, TextLink, WikiHeader } from "@/components/wiki/WikiChrome";
+import { CategoryChips, Paper, SearchBox, TextLink, WikiHeader } from "@/components/wiki/WikiChrome";
 
 export default async function WikiNotFound() {
   const home = await getHome().catch(() => null);
   const categories = (home?.categories ?? []).filter((c) => c.count > 0);
   return (
     <>
-      <SkipLink />
       <WikiHeader search={false} />
       <main id="wk-main" className="mx-auto max-w-[860px] px-4 py-8 md:px-6">
         <Paper>

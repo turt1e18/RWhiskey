@@ -10,7 +10,8 @@ export function WikiHeader({ search = true }: { search?: boolean }) {
     <header className="sticky top-0 z-10 border-b border-white/10 bg-[#1a110d]/95 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-[1280px] items-center gap-3 px-4 md:h-16 md:px-6">
         <Link href="/wiki" className="whitespace-nowrap font-serif text-white/90">
-          <span className="text-[#c9a46a]">데일리 바텐더</span> <span className="text-white/70">위키</span>
+          {/* Below sm only "위키": with 검색 the four service links need the room (320px). */}
+          <span className="hidden text-[#c9a46a] sm:inline">데일리 바텐더 </span><span className="text-[#c9a46a] sm:text-white/70">위키</span>
         </Link>
         {search && (
           <form role="search" action="/wiki/search" className="ml-auto hidden flex-1 justify-end md:flex">
@@ -19,10 +20,11 @@ export function WikiHeader({ search = true }: { search?: boolean }) {
               className="w-full max-w-xs rounded border border-white/15 bg-white/5 px-3 py-1.5 text-sm text-white placeholder:text-white/50" />
           </form>
         )}
-        <nav aria-label="서비스" className="ml-auto flex items-center gap-4 text-sm text-white/75 md:ml-4">
+        <nav aria-label="서비스" className="ml-auto flex items-center gap-3 whitespace-nowrap text-sm text-white/75 sm:gap-4 md:ml-4">
           {search && <Link href="/wiki/search" className="flex min-h-11 items-center hover:text-white md:hidden">검색</Link>}
-          <Link href="/main" className="flex min-h-11 items-center hover:text-white">위스키 추천</Link>
-          <Link href="/cocktail" className="flex min-h-11 items-center hover:text-white">칵테일</Link>
+          <Link href="/main" className="flex min-h-11 items-center hover:text-white">메인</Link>
+          <Link href="/mood/verified" className="flex min-h-11 items-center hover:text-white">위스키 추천</Link>
+          <Link href="/cocktail" className="flex min-h-11 items-center hover:text-white">칵테일 추천</Link>
         </nav>
       </div>
     </header>

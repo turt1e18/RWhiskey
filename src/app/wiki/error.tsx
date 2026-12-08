@@ -2,14 +2,13 @@
 
 import * as Sentry from "@sentry/nextjs";
 import { useEffect } from "react";
-import { Paper, SkipLink, TextLink, WikiHeader } from "@/components/wiki/WikiChrome";
+import { Paper, TextLink, WikiHeader } from "@/components/wiki/WikiChrome";
 
 // Wiki pages throw when the BE is down or the wiki is switched off (503); keep the reader inside the wiki instead of the global error screen.
 export default function WikiError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => { Sentry.captureException(error); }, [error]);
   return (
     <>
-      <SkipLink />
       <WikiHeader search={false} />
       <main id="wk-main" className="mx-auto max-w-[860px] px-4 py-8 md:px-6">
         <Paper>

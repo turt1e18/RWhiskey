@@ -3,7 +3,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import Link from "next/link";
 import { cache } from "react";
 import { getArticle, getCategoryArticles, getHome, SITE_URL, WIKI_SLUG, type WikiArticle } from "@/server/wiki";
-import { Paper, SkipLink, WikiHeader } from "@/components/wiki/WikiChrome";
+import { Paper, WikiHeader } from "@/components/wiki/WikiChrome";
 import { WikiArticleDoc } from "@/components/wiki/WikiArticleDoc";
 import { renderWikiMarkdown } from "@/components/wiki/WikiMarkdown";
 import { WikiToc } from "@/components/wiki/WikiArticleClient";
@@ -61,7 +61,6 @@ export default async function WikiArticlePage({ params }: Props) {
     <>
       {/* "<" is escaped so article text can never close the script element. */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
-      <SkipLink />
       <WikiHeader />
       <div className="mx-auto grid max-w-[1280px] gap-6 px-3 py-6 sm:px-6 lg:grid-cols-[minmax(0,1fr)_220px] xl:grid-cols-[220px_minmax(0,1fr)_220px]">
         <nav aria-label="분야" className="hidden xl:block">

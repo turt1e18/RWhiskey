@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { Suspense, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { wikiAdminApi, type ArticleFilter, type ListItem } from "@/api/wikiAdminApi";
 import { day } from "@/lib/wiki/format";
 import { STATUS_LABEL } from "@/lib/wiki/editor";
@@ -11,15 +12,29 @@ const FILTERS = [["all", "전체"], ["draft", "초안"], ["published", "공개"]
 
 /** Design F-7 문서 목록: status/category/title filters, 50 a page, overdue review dates in red. */
 export default function AdminWikiListPage() {
+  return <Suspense><AdminWikiList /></Suspense>; // useSearchParams needs a Suspense boundary at build time
+}
+
+function AdminWikiList() {
+  const router = useRouter();
+  // ?q= comes from the operator's "이 문서 편집" link on a public article (slug).
+  const initial = (useSearchParams().get("q") ?? "").trim().slice(0, 50);
   const [status, setStatus] = useState<ArticleFilter>("all");
   const [category, setCategory] = useState("");
-  const [q, setQ] = useState("");
-  const [query, setQuery] = useState("");
+  const [q, setQ] = useState(initial);
+  const [query, setQuery] = useState(initial);
+  const tried = useRef(false);
   const [more, setMore] = useState<{ items: ListItem[]; cursor: string | null; busy: boolean; failed: boolean }>({ items: [], cursor: null, busy: false, failed: false });
   const { data, state } = useOperatorLoad(async () => {
     const [list, categories] = await Promise.all([wikiAdminApi.list({ status, category, q: query }), wikiAdminApi.categories().catch(() => [])]);
+    // Only the first load of the link's slug may jump to the editor (replace: back returns to the public article);
+    // later searches or filter changes stay a list.
+    const first = !!initial && !tried.current;
+    tried.current = true;
+    const hit = first ? list.items.find((r) => r.slug === initial) : undefined;
+    if (hit) router.replace(`/admin/wiki/${hit.id}`);
     setMore({ items: [], cursor: list.nextCursor, busy: false, failed: false });
-    return { list, categories };
+    return { list, categories, jumping: !!hit, missed: first && !hit };
   }, [status, category, query]);
   const rows = data ? [...data.list.items, ...more.items] : [];
   const name = (code: string) => data?.categories.find((c) => c.code === code)?.name ?? code;
@@ -32,6 +47,7 @@ export default function AdminWikiListPage() {
       .catch(() => setMore((m) => ({ ...m, busy: false, failed: true })));
   };
 
+  if (data?.jumping) return <AdminWikiPage active="wiki" state={state} wide><p role="status" className="text-sm text-[#3e2a1e]">편집기를 여는 중…</p></AdminWikiPage>;
   return (
     <AdminWikiPage active="wiki" state={state} wide>
       <div className="flex flex-wrap items-center gap-3">
@@ -52,6 +68,7 @@ export default function AdminWikiListPage() {
           <button type="submit" className="min-h-11 rounded border border-[#3e2a1e]/40 px-3 text-sm text-[#3e2a1e]">찾기</button>
         </form>
       </div>
+      {data?.missed && <p role="status" className="mt-3 text-sm text-[#7a4a1d]">‘{initial}’ 주소와 정확히 같은 문서를 찾지 못했어요. 아래 결과에서 골라 주세요.</p>}
       <p className="mt-3 text-xs text-[#5c4a39] sm:hidden">← 표를 옆으로 밀면 최종 공개·재검토 기한이 보여요.</p>
       <div className="wk-table-wrap mt-4" tabIndex={0} role="region" aria-label="문서 표, 가로로 밀어 보기">
         <table className="w-full min-w-[720px] text-left text-sm">

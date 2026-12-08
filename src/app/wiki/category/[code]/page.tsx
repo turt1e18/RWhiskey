@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { getCategoryArticles, getHome } from "@/server/wiki";
-import { ArticleRow, Breadcrumb, CategoryChips, Paper, SkipLink, WikiHeader } from "@/components/wiki/WikiChrome";
+import { ArticleRow, Breadcrumb, CategoryChips, Paper, WikiHeader } from "@/components/wiki/WikiChrome";
 
 export const revalidate = 3600; // literal: Next reads route config statically (same value as REVALIDATE)
 // Empty list = nothing built ahead and no BE call during `next build`; each page is rendered whole on its first request and
@@ -34,7 +34,6 @@ export default async function WikiCategoryPage({ params }: Props) {
   const list = (await getCategoryArticles(category.code)) ?? [];
   return (
     <>
-      <SkipLink />
       <WikiHeader />
       <main id="wk-main" className="mx-auto max-w-[860px] px-4 py-8 md:px-6">
         <Paper>

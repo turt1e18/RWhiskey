@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import type { WikiArticle } from "@/server/wiki";
 import { day, SERVICE_NOTE } from "@/lib/wiki/format";
 import { Breadcrumb, TextLink, TYPE_LABEL } from "./WikiChrome";
-import { CorrectionButton } from "./WikiArticleClient";
+import { CorrectionButton, OperatorEditLink } from "./WikiArticleClient";
 import type { TocItem } from "./WikiMarkdown";
 import { WikiFigure } from "./WikiFigure";
 import { visibleFigures } from "@/lib/wiki/figures";
@@ -34,6 +34,7 @@ export function WikiArticleDoc({ a, body, toc, preview = false }: { a: WikiDocDa
         <p className="mt-2 text-sm text-[#5c4a39]">{[a.titleEn, a.aliases.length ? `다른 표기: ${a.aliases.join(", ")}` : ""].filter(Boolean).join(" · ")}</p>
       )}
       <p className="mt-1 text-sm text-[#5c4a39]">{a.reviewedAt ? `최종 검토 ${day(a.reviewedAt)} · ` : ""}출처 {a.sources.length}건</p>
+      {!preview && <OperatorEditLink slug={a.slug} />}
       <div className="wk-prose mt-6 rounded border border-[#3e2a1e]/20 bg-white/70 px-4 py-3 text-[#2c2c2c]">
         <span className="mb-1 block text-xs font-semibold tracking-widest text-[#7a5a30]">요약</span>
         {a.summary}

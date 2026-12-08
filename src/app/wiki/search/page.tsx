@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getHome } from "@/server/wiki";
-import { Paper, SkipLink, WikiHeader } from "@/components/wiki/WikiChrome";
+import { Paper, WikiHeader } from "@/components/wiki/WikiChrome";
 import WikiSearch from "@/components/wiki/WikiSearch";
 
 // Per request: the query comes from the URL, and the build must never call the BE.
@@ -22,7 +22,6 @@ export default async function WikiSearchPage({ searchParams }: Props) {
   const category = one(sp.category);
   return (
     <>
-      <SkipLink />
       <WikiHeader search={false} />
       <main id="wk-main" className="mx-auto max-w-[860px] px-4 py-8 md:px-6">
         <Paper>

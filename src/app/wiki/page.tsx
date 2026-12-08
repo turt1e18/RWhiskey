@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { getHome, SERVICE_NOTE } from "@/server/wiki";
-import { Paper, SearchBox, SkipLink, TextLink, WikiHeader } from "@/components/wiki/WikiChrome";
+import { Paper, SearchBox, TextLink, WikiHeader } from "@/components/wiki/WikiChrome";
+import { OperatorHomeLinks } from "@/components/wiki/WikiArticleClient";
 
 // Rendered per request so `next build` never calls the BE; the BE reads themselves sit in the tagged data cache (1h).
 export const dynamic = "force-dynamic";
@@ -21,13 +22,13 @@ export default async function WikiHomePage() {
   const categories = home.categories.filter((c) => c.count > 0);
   return (
     <>
-      <SkipLink />
       <WikiHeader search={false} />
       <main id="wk-main" className="mx-auto max-w-[960px] px-4 py-8 md:px-6 md:py-12">
         <Paper>
           <section className="px-5 py-8 sm:px-10 sm:py-10">
             <h1 className="wk-serif text-2xl font-bold text-[#3e2a1e] sm:text-3xl">위스키·칵테일 위키</h1>
             <p className="mb-5 mt-2 text-[15px] text-[#4a3a2e]">위스키와 칵테일 용어를 출처와 함께 정리했습니다.</p>
+            <OperatorHomeLinks />
             <SearchBox id="wk-home-q" placeholder="싱글몰트, 피트, 셰리 캐스크…" />
           </section>
           {home.beginner.length > 0 && (

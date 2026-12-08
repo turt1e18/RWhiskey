@@ -53,6 +53,32 @@ test.describe("WK 공개 위키", () => {
     await expect(page.locator(`[id="${id}"]`)).toBeInViewport();
   });
 
+  test("WK-6 상단 메뉴: 메인·위스키 추천·칵테일 추천이 각 화면으로, 화면 안에 다 보임 / 클릭 이동 뒤 본문으로는 숨김", async ({ page }) => {
+    await page.goto("/wiki");
+    const nav = page.getByRole("navigation", { name: "서비스" });
+    for (const [name, href] of [["메인", "/main"], ["위스키 추천", "/mood/verified"], ["칵테일 추천", "/cocktail"]]) {
+      const link = nav.getByRole("link", { name, exact: true });
+      await expect(link).toHaveAttribute("href", href);
+      await expect(link).toBeInViewport({ ratio: 1 });
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.locator('main a[href^="/wiki/"]').first().click();
+    await page.waitForURL(/\/wiki\/.+/);
+    // Article pages add 검색 on small screens: every link one line and fully on screen, down to 320px phones.
+    const size = page.viewportSize()!;
+    for (const width of [size.width, 375, 320]) {
+      await page.setViewportSize({ width: Math.min(width, size.width), height: size.height });
+      for (const l of await nav.getByRole("link").all()) {
+        expect((await l.boundingBox())!.height, `${width}px`).toBeLessThanOrEqual(48);
+        await expect(l).toBeInViewport({ ratio: 1 });
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${width}px`).toBe(true);
+    }
+    await page.setViewportSize(size);
+    // sr-only keeps it 1×1 px; shown (focus-visible) it is a full button.
+    await expect.poll(async () => (await page.getByRole("link", { name: "본문으로" }).boundingBox())?.width ?? 0).toBeLessThanOrEqual(1);
+  });
+
   test("WK-3 검색: 바뀐 검색어 유지·뒤로 가기 복원·지우기 후 입력칸 포커스", async ({ page }) => {
     await page.goto("/wiki/search?q=%EC%8B%B1%EA%B8%80%EB%AA%B0%ED%8A%B8");
     const box = page.getByRole("searchbox");
