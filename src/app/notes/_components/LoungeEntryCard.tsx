@@ -35,7 +35,7 @@ export const LoungeEntryCard = memo(function LoungeEntryCard({ entry, index, onL
         {cover && (
           <div className="relative mb-3">
             {/* eslint-disable-next-line @next/next/no-img-element -- 서명 주소라 Next 이미지 최적화를 거치지 않는다. 만료되면 숨긴다(상세에서 다시 불러온다). */}
-            <img src={cover.thumbUrl} alt="" loading="lazy" className="aspect-[4/3] w-full rounded-sm object-cover" onError={(e) => { const box = e.currentTarget.parentElement; if (box) box.style.display = "none"; }} />
+            <img src={cover.thumbUrl} alt="" loading="lazy" decoding="async" className="aspect-[4/3] w-full rounded-sm bg-[#e9dcc6] object-cover" onError={(e) => { const box = e.currentTarget.parentElement; if (box) box.style.display = "none"; }} />
             {photos.length > 1 && <span className="absolute right-2 top-2 rounded-full bg-black/60 px-2 py-0.5 text-xs font-bold text-white">사진 {photos.length}장</span>}
           </div>
         )}

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ChevronLeft, ChevronRight, ImagePlus, Trash2, X } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, ImageOff, ImagePlus, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { createPortal } from "react-dom";
 import { photoErrorParts, tastingEntryApi } from "@/api/tastingEntryApi";
@@ -10,7 +10,8 @@ import { PhotoDecodeError, toUploadJpeg } from "@/lib/notes/resizePhoto";
 /** 새 기록에서 저장 전에 골라 둔 사진. 저장한 뒤 차례로 올린다. */
 export interface PendingPhoto { key: string; blob: Blob; url: string }
 
-interface Shown { key: string; full: string }
+/** width·height는 서버가 준 원본 크기(골라 둔 사진은 없음). */
+interface Shown { key: string; full: string; width?: number; height?: number }
 
 /**
  * 넘겨 보기 공통: 손가락을 따라 사진 줄이 움직이고, 40px 넘게 밀고 떼면 이전·다음으로 넘어간다.
@@ -142,6 +143,33 @@ function Slider({ items, name, index, onIndex, onExpired, coverBadge = false }: 
   const swipe = useSwipe(i, last, (step) => go(i + step));
   const sources = items.map((item) => item.full);
   usePreload(sources, i);
+  // 주소별 불러오기 결과. 다시 불러온 노트는 새 주소를 주므로 자연히 '불러오는 중'부터 다시 시작한다.
+  const [loaded, setLoaded] = useState<Record<string, "ready" | "error">>({});
+  const [attempt, setAttempt] = useState(0);
+  const mark = (src: string, value: "ready" | "error") => setLoaded((now) => ({ ...now, [src]: value }));
+  // 첫 실패는 주소 만료일 수 있어 노트를 한 번 다시 불러오고(안내 없이), 그다음 실패만 안내한다.
+  // 다시 받은 주소가 그대로면(같은 초에 서명) <img>가 다시 요청하지 않으므로 잠시 뒤 사진을 새로 붙인다.
+  const remount = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(remount.current), []);
+  const failed = (src: string) => {
+    if (!onExpired || reported.current) { mark(src, "error"); return; }
+    expired();
+    remount.current = setTimeout(() => setAttempt((n) => n + 1), 1500);
+  };
+  const current = sources[i];
+  const status = current ? loaded[current] : undefined;
+  // 빨리 끝나는 불러오기에서 깜빡이지 않게 200ms가 지나야 움직임을 보인다.
+  const [slow, setSlow] = useState(false);
+  useEffect(() => { setSlow(false); if (status) return; const timer = setTimeout(() => setSlow(true), 200); return () => clearTimeout(timer); }, [current, status]);
+  const group = useRef<HTMLDivElement>(null);
+  const reload = () => {
+    if (current) setLoaded((now) => { const next = { ...now }; delete next[current]; return next; });
+    setAttempt((n) => n + 1);
+    reported.current = false;
+    expired();
+    // 누른 버튼이 사라지므로 사진 버튼으로 포커스를 옮긴다.
+    setTimeout(() => group.current?.querySelector<HTMLElement>("[data-slide]")?.focus(), 50);
+  };
   if (items.length === 0) return null;
   // 끝에서도 버튼을 숨기지 않고 흐리게 둔다(숨기면 그 버튼에 있던 키보드 포커스가 사라진다).
   const nav = "absolute top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/55 text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white aria-disabled:opacity-30";
@@ -149,18 +177,35 @@ function Slider({ items, name, index, onIndex, onExpired, coverBadge = false }: 
   return (
     <>
       {/* 종이에 붙인 사진처럼 옅은 바탕과 테두리. 세로로 미는 손가락은 페이지 스크롤로 넘긴다. */}
-      <div className="relative aspect-[4/3] w-full touch-pan-y overflow-hidden rounded-sm bg-[#3e2616]/10 ring-1 ring-[#3e2616]/30" role="group" aria-roledescription="사진 넘겨 보기"
+      <div ref={group} className="relative aspect-[4/3] w-full touch-pan-y overflow-hidden rounded-sm bg-[#3e2616]/10 ring-1 ring-[#3e2616]/30" role="group" aria-roledescription="사진 넘겨 보기"
         aria-label={`${name} 사진 ${i + 1}/${items.length}`} {...swipe.handlers}>
+        {/* 깨진 사진은 크게 볼 것이 없으므로 키보드·낭독기에서도 뺀다. */}
         <button type="button" data-slide onClick={() => setOpen(true)} aria-label={`${name} ${i + 1}번째 사진 크게 보기`}
+          aria-hidden={status === "error" || undefined} disabled={status === "error"}
           className="block h-full w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#c9a14a]">
           {/* 버튼 안에는 span만 둘 수 있다. */}
           <span className={TRACK} style={trackStyle(i, swipe.drag, swipe.dragging)}>
-            {items.map((item) => (
+            {items.map((item, k) => (
+              // 첫 장만 바로 받고 나머지는 늦게 받는다(옆 장은 usePreload가 미리 받는다).
               // eslint-disable-next-line @next/next/no-img-element -- 서명 주소라 Next 이미지 최적화를 거치지 않는다
-              <img key={item.key} src={item.full} alt="" className="h-full w-full shrink-0 select-none object-contain" draggable={false} onError={expired} />
+              <img key={`${item.key}-${attempt}`} src={item.full} alt="" width={item.width} height={item.height} loading={k === 0 ? "eager" : "lazy"} decoding="async"
+                className="h-full w-full shrink-0 select-none object-contain" draggable={false} onLoad={() => mark(item.full, "ready")} onError={() => failed(item.full)} />
             ))}
           </span>
         </button>
+        {!status && (
+          <span className={`pointer-events-none absolute inset-0 bg-[#e9dcc6] ${slow ? "animate-pulse motion-reduce:animate-none" : ""}`}>
+            <span className="sr-only">사진 불러오는 중</span>
+          </span>
+        )}
+        {status === "error" && (
+          <div role="status" className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#efe4d2] p-4 text-center text-[#3e2616]">
+            <ImageOff className="h-7 w-7" strokeWidth={1.5} aria-hidden />
+            <p className="text-sm font-bold">사진을 불러오지 못했어요.</p>
+            <p className="text-xs leading-5">{onExpired ? "사진은 지워지지 않았어요. 연결을 확인한 뒤 다시 불러와 주세요." : "골라 둔 사진을 열 수 없어요. 지우고 다시 골라 주세요."}</p>
+            <button type="button" onClick={reload} className="inline-flex min-h-11 items-center rounded-sm border border-[#3e2616]/50 bg-white/70 px-3 text-sm font-bold focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3e2616]">다시 불러오기</button>
+          </div>
+        )}
         {items.length > 1 && (
           <>
             <button type="button" aria-disabled={i === 0} onClick={() => go(i - 1)} aria-label="이전 사진" className={`${nav} left-2`}><ChevronLeft className="h-6 w-6" aria-hidden /></button>
@@ -190,7 +235,7 @@ function Slider({ items, name, index, onIndex, onExpired, coverBadge = false }: 
 export function PhotoGallery({ photos, name, onExpired }: { photos: NotePhoto[]; name: string; onExpired?: () => void }) {
   const [index, setIndex] = useState(0);
   if (photos.length === 0) return null;
-  return <Slider items={photos.map((p) => ({ key: p.id, full: p.fullUrl }))} name={name} index={index} onIndex={setIndex} onExpired={onExpired} />;
+  return <Slider items={photos.map((p) => ({ key: p.id, full: p.fullUrl, width: p.width, height: p.height }))} name={name} index={index} onIndex={setIndex} onExpired={onExpired} />;
 }
 
 type ManagerProps = {
@@ -334,7 +379,7 @@ export function PhotoManager(props: ManagerProps) {
   }
 
   const items: Shown[] = saved
-    ? (props as { photos: NotePhoto[] }).photos.map((p) => ({ key: p.id, full: p.fullUrl }))
+    ? (props as { photos: NotePhoto[] }).photos.map((p) => ({ key: p.id, full: p.fullUrl, width: p.width, height: p.height }))
     : (props as { pending: PendingPhoto[] }).pending.map((p) => ({ key: p.key, full: p.url }));
   const pick = () => input.current?.click();
 
