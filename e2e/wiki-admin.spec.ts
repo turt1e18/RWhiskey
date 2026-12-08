@@ -228,7 +228,7 @@ test.describe("WA 위키 관리자", () => {
     await signIn(context, cred.email);
     await page.goto(`/admin/wiki/${id}`);
     await expect(band(page, "저장하지 못한 입력이 있어요")).toBeVisible();
-    await page.getByRole("button", { name: "불러오기" }).click();
+    await page.getByRole("button", { name: "불러오기", exact: true }).click();
     await expect(page.getByLabel(/^요약/)).toHaveValue("세션 만료 때 쓴 요약");
     await expect(page.getByText("● 저장 안 됨").filter({ visible: true })).toBeVisible();
   });
@@ -382,6 +382,136 @@ test.describe("WA 위키 관리자", () => {
     await expect(d.getByRole("alert")).toContainText("같은 버튼을 다시 눌러 주세요");
     await expect(d.getByLabel(/변경 사유/)).toHaveValue("대화 상자 유지 시험");
     await d.getByRole("button", { name: "취소" }).click();
+  });
+
+  test("MI-1·MI-2 마크다운 파일 불러오기 → 입력칸·미리보기 → 초안 저장 / 기존 문서는 확인 뒤 덮어씀, 주소 유지", async ({ context, page, isMobile }, info) => {
+    await signIn(context, cred.email);
+    const mi = `zz-mi-${RUN}-${info.project.name}`;
+    const md = (s: string, t: string, extra = "") => ({ name: `${s}.md`, mimeType: "text/markdown", buffer: Buffer.from(`---
+slug: ${s}
+type: TERM
+category: cask
+titleKo: ${t}
+aliases: [별칭 ${s}]
+summary: 파일에서 불러온 요약
+related: [zz-not-here]
+sources:
+  - title: Scotch Whisky Regulations 2009
+    publisher: UK Government
+    kind: LAW
+    url: https://www.legislation.gov.uk/uksi/2009/2890
+    checkedAt: 2026-12-08
+${extra}---
+
+## 정의
+
+파일에서 불러온 본문.
+`) });
+    await page.goto("/admin/wiki/new");
+    await expect(page.getByRole("heading", { name: "새 문서" })).toBeVisible();
+    const pick = page.getByLabel("마크다운 파일 불러오기");
+    await pick.setInputFiles(md(mi, `불러오기 시험 ${RUN} ${info.project.name}`));
+    const note = page.getByRole("status").filter({ hasText: "아직 저장 안 함" });
+    await expect(note).toContainText("출처 1건");
+    await expect(note).toContainText("관련 문서 'zz-not-here': 없는 문서라 빼 두었어요.");
+    await expect(page.locator("#wk-title")).toHaveValue(`불러오기 시험 ${RUN} ${info.project.name}`);
+    await expect(page.locator("#wk-slug")).toHaveValue(mi);
+    await expect(page.locator("#wk-md")).toHaveValue("## 정의\n\n파일에서 불러온 본문.");
+    if (isMobile) await page.getByRole("button", { name: "미리보기", exact: true }).click();
+    await expect(page.getByRole("region", { name: "미리보기" }).getByRole("heading", { name: `불러오기 시험 ${RUN} ${info.project.name}` })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "가로 넘침 없음").toBe(true);
+    expect(await publicStatus(page, `/wiki/${mi}`), "불러오기만으로는 저장 안 됨").toBe(404);
+    const found = await page.request.get(`${BE}/api/admin/wiki/articles?q=${mi}`).then((r) => r.json());
+    expect((found.data ?? found).items, "아직 서버에 없음").toEqual([]);
+    expect(await axe(page), "불러오기 안내").toEqual([]);
+    await page.getByRole("button", { name: "초안 저장" }).click();
+    await expect(band(page, "새 문서를 초안으로 저장했어요.")).toBeVisible();
+    await expect(page).toHaveURL(/\/admin\/wiki\/\d+$/);
+    expect(await publicStatus(page, `/wiki/${mi}`), "초안은 공개 404").toBe(404);
+    await expect(note, "저장 뒤에는 ‘아직 저장 안 함’ 안내가 사라짐").toHaveCount(0);
+
+    // MI-2: an existing article asks before overwriting; cancel keeps the input, accept fills it and keeps the slug.
+    if (isMobile) await page.getByRole("button", { name: "입력", exact: true }).click();
+    page.once("dialog", (d) => d.dismiss());
+    await pick.setInputFiles(md("other-slug", `바뀐 제목 ${info.project.name}`));
+    await expect(page.locator("#wk-title")).toHaveValue(`불러오기 시험 ${RUN} ${info.project.name}`);
+    page.once("dialog", (d) => d.accept());
+    await pick.setInputFiles(md("other-slug", `바뀐 제목 ${info.project.name}`, "author: me\n"));
+    await expect(page.locator("#wk-title")).toHaveValue(`바뀐 제목 ${info.project.name}`);
+    await expect(page.locator("#wk-slug")).toHaveValue(mi);
+    await expect(note).toContainText("주소(슬러그)는 바꾸지 않았어요");
+    await expect(note).toContainText("읽지 않은 항목: author");
+    await expect(page.getByText("● 저장 안 됨").filter({ visible: true })).toBeVisible();
+    await note.getByRole("button", { name: "불러오기 전으로 되돌리기" }).click();
+    await expect(page.locator("#wk-title")).toHaveValue(`불러오기 시험 ${RUN} ${info.project.name}`);
+    await expect(note).toHaveCount(0);
+  });
+
+  test("MI-3·MI-4 붙여넣어 불러오기 → 경고의 고치러 가기 → 그 칸 · 파일 끌어다 놓기(데스크톱)", async ({ context, page, isMobile }, info) => {
+    await signIn(context, cred.email);
+    const t = `붙여넣기 시험 ${RUN} ${info.project.name}`;
+    await page.goto("/admin/wiki/new");
+    await expect(page.getByRole("heading", { name: "새 문서" })).toBeVisible();
+    const open = page.getByRole("button", { name: "텍스트 붙여넣어 불러오기" });
+    await open.click();
+    await expect(open).toHaveAttribute("aria-expanded", "true");
+    await expect(page.locator("#wk-paste")).toBeFocused();
+    const fill = page.getByRole("button", { name: "입력칸 채우기" });
+    await expect(fill).toBeDisabled();
+    await page.locator("#wk-paste").fill(`---\ntitleKo: ${t}\ncategory: nowhere\nsources:\n  - just text\n  - title: 출처 B\n    url: https://b.example/\n---\n\n## 정의\n\n붙여넣은 본문.`);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "붙여넣기 상자 가로 넘침 없음").toBe(true);
+    expect(await axe(page), "붙여넣기 상자").toEqual([]);
+    await fill.click();
+    const note = page.getByRole("status").filter({ hasText: "붙여넣은 텍스트를 불러왔어요" });
+    await expect(note).toContainText("아직 저장 안 함");
+    await expect(page.locator("#wk-paste"), "채운 뒤 상자는 닫힘").toHaveCount(0);
+    await expect(page.locator("#wk-title")).toHaveValue(t);
+    await expect(note).toContainText("파일의 출처 1번째 항목");
+    expect(await axe(page), "고치러 가기가 있는 안내").toEqual([]);
+
+    // The category lives in the folded "공개 설정"; on mobile the preview tab hides the inputs.
+    if (isMobile) await page.getByRole("button", { name: "미리보기", exact: true }).click();
+    const warnings = note.getByRole("listitem");
+    await warnings.filter({ hasText: "분야 'nowhere'" }).getByRole("button", { name: /고치러 가기/ }).click();
+    await expect(page.locator("#wk-cat")).toBeFocused();
+    await expect(page.locator("#wk-cat")).toBeInViewport();
+    await expect(warnings.filter({ hasText: "분야 'nowhere'" }), "누른 경고는 확인함 표시").toContainText("✓ 확인함");
+    await expect(warnings.filter({ hasText: "분야 'nowhere'" }).getByRole("button", { name: /다시 가기/ })).toBeVisible();
+    await warnings.filter({ hasText: "출처 1: 종류가 없어요" }).getByRole("button", { name: /고치러 가기/ }).click();
+    await expect(page.locator("#wk-src-0-kind")).toBeFocused();
+    await expect(warnings.filter({ hasText: "읽지 않은" }).getByRole("button"), "고칠 칸이 없는 경고에는 버튼 없음").toHaveCount(0);
+    const found = await page.request.get(`${BE}/api/admin/wiki/articles?q=${encodeURIComponent(t)}`).then((r) => r.json());
+    expect((found.data ?? found).items, "저장 안 됨").toEqual([]);
+
+    if (isMobile) return;
+    // MI-4: a synthetic file drop goes through the same window listeners a real drag uses.
+    const fire = (type: "dragover" | "drop") => page.evaluate((type) => {
+      const ev = new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: (window as unknown as { __dt: DataTransfer }).__dt });
+      document.getElementById("wk-md")!.dispatchEvent(ev);
+      return ev.defaultPrevented;
+    }, type);
+    const drop = async (names: string[], body: string) => {
+      await page.evaluate(({ names, body }) => {
+        const dt = new DataTransfer();
+        for (const n of names) dt.items.add(new File([body], n, { type: "text/markdown" }));
+        (window as unknown as { __dt: DataTransfer }).__dt = dt;
+      }, { names, body });
+      expect(await fire("dragover"), "dragover: 브라우저 기본 동작 막음").toBe(true);
+      await expect(page.getByText("놓으면 입력칸을 채워요")).toBeVisible();
+      expect(await fire("drop"), "drop: 브라우저가 파일을 열지 않음").toBe(true);
+    };
+    const url = page.url();
+    await drop(["a.md", "b.md"], "x");
+    await expect(page.getByRole("status").filter({ hasText: "‘a.md, b.md’ 파일을 불러오지 못했어요. 파일은 한 번에 하나만" })).toBeVisible();
+    page.once("dialog", (d) => d.accept());
+    await drop(["drop.md"], `---
+titleKo: 끌어다 놓기 ${t}
+---
+본문`);
+    await expect(page.locator("#wk-title")).toHaveValue(`끌어다 놓기 ${t}`);
+    await expect(page.getByRole("status").filter({ hasText: "‘drop.md’ 파일을 불러왔어요" })).toBeVisible();
+    await expect(page.getByText("놓으면 입력칸을 채워요")).toHaveCount(0);
+    expect(page.url(), "화면을 떠나지 않음").toBe(url);
   });
 
   test("R-1·A-1 반응형(입력/미리보기 탭 · 두 칸)과 axe", async ({ context, page, isMobile }) => {

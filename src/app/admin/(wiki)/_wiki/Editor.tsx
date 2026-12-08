@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ApiResponseError } from "@/api/apiClient";
 import { authApi } from "@/api/whiskeyApi";
 import { revalidateWiki, wikiAdminApi, type AdminArticle, type AdminRevision, type ListItem } from "@/api/wikiAdminApi";
@@ -18,6 +18,7 @@ import type { Check } from "@/lib/wiki/editor";
 import { AdminDialog, AdminWikiPage, btnDanger, btnLine, btnPrimary, btnText, useOperatorLoad } from "./shell";
 import { FIGURE_LIST_URL, previewFigures, WIKI_FIGURES, type FigureFile } from "@/lib/wiki/figures";
 import { FiguresField } from "./FiguresField";
+import { applyImport, IMPORT_MAX_BYTES, IMPORT_TEMPLATE, type ImportWarning } from "@/lib/wiki/importMd";
 
 type Category = { code: string; name: string };
 type Band = { kind: "ok" | "warn"; text: string; retry?: boolean };
@@ -85,6 +86,35 @@ export default function Editor({ id }: { id: number | null }) {
   const [tab, setTab] = useState<"edit" | "preview">("edit");
   const [dialog, setDialog] = useState<DialogKind>(null);
   const [focusField, setFocusField] = useState("");
+  // what: "‘a.md’ 파일을" or "붙여넣은 텍스트를", read as "{what} 불러왔어요".
+  const [imported, setImported] = useState<{ what: string; filled: string[]; warnings: ImportWarning[]; prev?: EditorForm } | null>(null);
+  const [pasting, setPasting] = useState(false);
+  const [visited, setVisited] = useState<number[]>([]);
+  const [pasteText, setPasteText] = useState("");
+  const [dragging, setDragging] = useState(false);
+  const dropRef = useRef<((files: File[]) => void) | null>(null);
+  // A file dragged onto the editor imports like the file button; without this the browser opens the file and leaves the page.
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const hasFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes("Files");
+    const over = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      e.dataTransfer!.dropEffect = dropRef.current ? "copy" : "none";
+      if (!dropRef.current) return;
+      setDragging(true);
+      // dragover repeats while the file is over the page and stops once it leaves.
+      clearTimeout(t); t = setTimeout(() => setDragging(false), 200);
+    };
+    const drop = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault(); clearTimeout(t); setDragging(false);
+      dropRef.current?.(Array.from(e.dataTransfer!.files));
+    };
+    window.addEventListener("dragover", over);
+    window.addEventListener("drop", drop);
+    return () => { clearTimeout(t); window.removeEventListener("dragover", over); window.removeEventListener("drop", drop); };
+  }, []);
   const [figFiles, setFigFiles] = useState<FigureFile[] | null>(null);
   const [figFailed, setFigFailed] = useState(false);
   // The deployed figure list, read fresh (the BE reads the same file on every save). Only with the figure flag on.
@@ -205,10 +235,36 @@ export default function Editor({ id }: { id: number | null }) {
 
   const refreshCatalog = () => catalog().then(setItems).catch(() => {});
 
-  if (state !== "ok") return <AdminWikiPage active="wiki" state={state}>{null}</AdminWikiPage>;
+  if (state !== "ok") { dropRef.current = null; return <AdminWikiPage active="wiki" state={state}>{null}</AdminWikiPage>; }
 
   const isNew = !article;
   const neverPublished = !article?.firstPublishedAt;
+  // Fills the form only; saving stays the operator's "초안 저장" (design: import never publishes or saves).
+  const refuse = (what: string, w: string) => setImported({ what, filled: [], warnings: [{ text: w }] });
+  const importText = (what: string, text: string) => {
+    if ((!isNew || dirty) && !window.confirm("파일에 있는 항목만 바뀌고, 파일에 없는 항목은 지금 입력이 그대로 남아요. 서버의 문서는 ‘초안 저장’ 전까지 바뀌지 않아요. 불러올까요?")) return false;
+    const r = applyImport(f, text, { items, categories, selfId: article?.id ?? null, isNew });
+    setF(r.form);
+    setImported({ what, filled: r.filled, warnings: r.warnings, prev: f });
+    setVisited([]);
+    setTab("edit");
+    return true;
+  };
+  const importFile = async (file: File) => {
+    const what = `‘${file.name}’ 파일을`;
+    if (!/\.(md|markdown|txt)$/i.test(file.name)) return refuse(what, "마크다운 파일(.md·.markdown·.txt)만 불러올 수 있어요.");
+    if (file.size > IMPORT_MAX_BYTES) return refuse(what, "파일이 200KB를 넘어서 불러오지 않았어요.");
+    importText(what, await file.text());
+  };
+  const importPaste = () => {
+    if (new Blob([pasteText]).size > IMPORT_MAX_BYTES) return refuse("붙여넣은 텍스트를", "200KB를 넘어서 불러오지 않았어요.");
+    if (importText("붙여넣은 텍스트를", pasteText)) { setPasting(false); setPasteText(""); }
+  };
+  // No drop while a dialog is open: the import would land behind it.
+  dropRef.current = dialog ? null : (files) => {
+    if (files.length === 1) void importFile(files[0]);
+    else if (files.length > 1) refuse(`‘${files.map((x) => x.name).join(", ")}’ 파일을`, "파일은 한 번에 하나만 불러올 수 있어요.");
+  };
   const doc = previewData(f, article, items, categories, figFiles ?? []);
 
   const banner = (
@@ -266,6 +322,55 @@ export default function Editor({ id }: { id: number | null }) {
       {!dirty && !isNew && <p className="mt-1 hidden text-xs text-[#5c4a39] lg:block">바뀐 내용이 없어 ‘초안 저장’이 꺼져 있어요.</p>}
       {article?.status === "ARCHIVED" && dirty && <p className="mt-1 text-xs text-[#5c4a39]">보관 해제는 입력을 저장하거나 되돌린 뒤에 할 수 있어요.</p>}
 
+      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <label className={`${btnLine} inline-flex cursor-pointer items-center focus-within:outline focus-within:outline-2 focus-within:outline-[#7a4a1d]`}>
+          마크다운 파일 불러오기
+          <input type="file" accept=".md,.markdown,text/markdown,text/plain" className="sr-only"
+            onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void importFile(file); }} />
+        </label>
+        <button type="button" aria-expanded={pasting} aria-controls="wk-paste-box" onClick={() => { setPasting(!pasting); if (!pasting) setFocusField("wk-paste"); }} className={`${btnLine} ${pasting ? "bg-[#3e2a1e]/10 font-semibold" : ""}`}>텍스트 붙여넣어 불러오기</button>
+        <span className="hidden text-sm text-[#4a3a2e] lg:inline">.md 파일을 이 화면에 끌어다 놓아도 돼요</span>
+        <details className="min-w-0 basis-full text-sm text-[#3e2a1e] sm:basis-auto">
+          <summary className="flex min-h-11 cursor-pointer items-center text-[#7a4a1d] underline">파일 형식 보기</summary>
+          <p className="mt-1 text-xs text-[#5c4a39]">.md 파일 하나로 입력칸을 채워요. 파일에 있는 항목만 바뀌고, 저장은 ‘초안 저장’을 눌러야 해요. 그림은 그림 칸에서 따로 넣어요.
+            필수는 제목(한)과 주소(새 문서)이고, 공개하려면 요약·분야·출처 1건 이상이 있어야 해요. 분야: {categories.map((c) => `${c.code}(${c.name})`).join(" · ") || "목록을 불러오지 못했어요"}</p>
+          <pre className="mt-2 max-h-80 overflow-auto rounded border border-[#3e2a1e]/20 bg-white/70 p-3 text-xs leading-relaxed">{IMPORT_TEMPLATE}</pre>
+        </details>
+      </div>
+      {pasting && (
+        <div id="wk-paste-box" className="mt-2 rounded border border-[#3e2a1e]/25 bg-white/70 p-3">
+          <label htmlFor="wk-paste" className="text-sm font-semibold text-[#3e2a1e]">불러올 마크다운 <span className="font-normal text-[#5c4a39]">파일 형식과 같아요 · 저장은 ‘초안 저장’을 눌러야 해요</span></label>
+          <textarea id="wk-paste" rows={8} className="wk-field mt-1 font-mono text-[13px]" value={pasteText} onChange={(e) => setPasteText(e.target.value)} placeholder={"---\ntitleKo: 제목\n---\n본문"} />
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button type="button" onClick={importPaste} disabled={!pasteText.trim()} className={btnPrimary}>입력칸 채우기</button>
+            <button type="button" onClick={() => setPasting(false)} className={btnLine}>닫기</button>
+          </div>
+        </div>
+      )}
+      {/* Hidden once the imported input is saved (dirty goes false); a refusal stays until closed. */}
+      {imported && (dirty || !imported.prev) && (
+        <div role="status" className="mt-3 rounded border border-[#3e2a1e]/25 bg-white/70 p-3 text-sm text-[#2c2c2c]">
+          {!imported.prev ? <p className="font-semibold text-[#9a3b1f]">{imported.what} 불러오지 못했어요. {imported.warnings[0].text}</p> : (
+            <>
+              <p className="font-semibold text-[#3e2a1e]">{imported.what} 불러왔어요{imported.warnings.length ? ` · 확인할 것 ${imported.warnings.length}개` : ""} · 아직 저장 안 함</p>
+              {imported.warnings.length > 0 && <ul className="mt-1 list-disc space-y-0.5 pl-5 text-[#7a2e14]">{imported.warnings.map((w, i) => (
+                <li key={i}>{w.text}{w.field && <>{" "}{visited.includes(i) && <span className="text-[#2f5a2f]">✓ 확인함 </span>}<button type="button" aria-label={`확인할 것 ${i + 1} ${visited.includes(i) ? "다시 가기" : "고치러 가기"}`} onClick={() => { setTab("edit"); setFocusField(w.field!); setVisited((v) => (v.includes(i) ? v : [...v, i])); }} className="min-h-11 px-1 text-[#7a4a1d] underline">{visited.includes(i) ? "다시 가기" : "고치러 가기"}</button></>}</li>
+              ))}</ul>}
+              <p className="mt-2 text-[13px] text-[#5c4a39]">채운 항목: {imported.filled.join(" · ")}</p>
+            </>
+          )}
+          <div className="mt-1 flex flex-wrap gap-x-4">
+            {imported.prev && <button type="button" onClick={() => { setF(imported.prev!); setImported(null); }} className={`${btnText} px-0`}>불러오기 전으로 되돌리기</button>}
+            <button type="button" onClick={() => setImported(null)} className={`${btnText} px-0`}>안내 닫기</button>
+          </div>
+        </div>
+      )}
+
+      {dragging && (
+        <div aria-hidden="true" className="pointer-events-none fixed inset-3 z-40 flex items-center justify-center rounded-xl border-4 border-dashed border-[#f6dcb8] bg-[#2d2017]/55">
+          <p className="rounded-lg bg-[#2d2017] px-8 py-6 text-lg font-semibold text-[#f6dcb8]">놓으면 입력칸을 채워요 · 저장은 하지 않아요</p>
+        </div>
+      )}
       <div className="mt-4 flex gap-1 lg:hidden" role="group" aria-label="편집 보기">
         {(["edit", "preview"] as const).map((t) => (
           <button key={t} type="button" aria-pressed={tab === t} onClick={() => setTab(t)}
@@ -367,7 +472,7 @@ function Fields({ f, set, isNew, published, items, selfId, categories, figures }
     <>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className={label}>제목(한) <span className="font-normal text-[#9a3b1f]">필수</span><input id="wk-title" className="wk-field mt-1 text-base font-normal" value={f.titleKo} maxLength={100} onChange={(e) => set("titleKo", e.target.value)} /></label>
-        <label className={label}>제목(영)<input className="wk-field mt-1 text-base font-normal" value={f.titleEn} maxLength={120} onChange={(e) => set("titleEn", e.target.value)} /></label>
+        <label className={label}>제목(영)<input id="wk-title-en" className="wk-field mt-1 text-base font-normal" value={f.titleEn} maxLength={120} onChange={(e) => set("titleEn", e.target.value)} /></label>
       </div>
       <div>
         <p id="wk-alias-label" className={label}>별칭 <span className="font-normal text-[#5c4a39]">검색에 쓰는 다른 표기 · 다른 문서가 쓰는 표기면 저장할 때 알려 드려요</span></p>
@@ -409,14 +514,14 @@ function Fields({ f, set, isNew, published, items, selfId, categories, figures }
               <div className="flex items-center justify-between"><span className="text-sm font-semibold text-[#3e2a1e]">[{i + 1}]</span>
                 <button type="button" onClick={() => set("sources", f.sources.filter((_, j) => j !== i))} className="min-h-11 px-2 text-sm text-[#9a3b1f] underline">출처 {i + 1} 삭제</button></div>
               <div className="grid gap-2 sm:grid-cols-2">
-                <label className="text-xs text-[#3e2a1e]">제목<input className="wk-field mt-0.5" value={s.title} maxLength={200} onChange={(e) => setSource(i, "title", e.target.value)} /></label>
-                <label className="text-xs text-[#3e2a1e]">발행처<input className="wk-field mt-0.5" value={s.publisher} maxLength={100} onChange={(e) => setSource(i, "publisher", e.target.value)} /></label>
+                <label className="text-xs text-[#3e2a1e]">제목<input id={`wk-src-${i}-title`} className="wk-field mt-0.5" value={s.title} maxLength={200} onChange={(e) => setSource(i, "title", e.target.value)} /></label>
+                <label className="text-xs text-[#3e2a1e]">발행처<input id={`wk-src-${i}-publisher`} className="wk-field mt-0.5" value={s.publisher} maxLength={100} onChange={(e) => setSource(i, "publisher", e.target.value)} /></label>
                 <label className="text-xs text-[#3e2a1e] sm:col-span-2">주소(URL)<input id={`wk-src-${i}-url`} type="url" className="wk-field mt-0.5" value={s.url} maxLength={500} onChange={(e) => setSource(i, "url", e.target.value)} placeholder="https://" /></label>
-                <label className="text-xs text-[#3e2a1e]">종류<select className="wk-field mt-0.5" value={s.kind} onChange={(e) => setSource(i, "kind", e.target.value)}>{SOURCE_KIND_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+                <label className="text-xs text-[#3e2a1e]">종류<select id={`wk-src-${i}-kind`} className="wk-field mt-0.5" value={s.kind} onChange={(e) => setSource(i, "kind", e.target.value)}><option value="">종류 선택</option>{SOURCE_KIND_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
                 <label className="text-xs text-[#3e2a1e]">확인일<input id={`wk-src-${i}-date`} type="date" className="wk-field mt-0.5" value={s.checkedAt} onChange={(e) => setSource(i, "checkedAt", e.target.value)} /></label>
               </div>
-              {s.title.trim() && (!s.url.trim() || !s.checkedAt) && (
-                <p className="mt-1 text-xs text-[#7a4a1d]">⚠ {[!s.url.trim() && "주소", !s.checkedAt && "확인일"].filter(Boolean).join("·")}이 비어 있어요. 공개는 할 수 있지만, 주소와 확인한 날짜가 있어야 독자가 직접 확인할 수 있어요.</p>
+              {s.title.trim() && (!s.url.trim() || !s.checkedAt || !s.kind) && (
+                <p className="mt-1 text-xs text-[#7a4a1d]">⚠ {[!s.url.trim() && "주소", !s.checkedAt && "확인일", !s.kind && "종류"].filter(Boolean).join("·")}이 비어 있어요. 공개는 할 수 있지만, 주소·확인한 날짜·종류가 있어야 독자가 출처를 믿고 직접 확인할 수 있어요.</p>
               )}
             </li>
           ))}
@@ -436,14 +541,14 @@ function Fields({ f, set, isNew, published, items, selfId, categories, figures }
             <span id="wk-slug-help" className="mt-1 block text-xs text-[#5c4a39]">/wiki/{f.slug || "…"}{published ? " · 공개된 적이 있어 바꾸면 옛 주소는 새 주소로 자동 연결돼요" : ""}</span>
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <label className="text-sm text-[#3e2a1e]">유형<select className="wk-field mt-1" value={f.type} onChange={(e) => set("type", e.target.value as EditorForm["type"])}>{TYPE_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+            <label className="text-sm text-[#3e2a1e]">유형<select id="wk-type" className="wk-field mt-1" value={f.type} onChange={(e) => set("type", e.target.value as EditorForm["type"])}>{TYPE_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
             <label className="text-sm text-[#3e2a1e]">분야 <span className="text-[#9a3b1f]">필수</span>
               <select id="wk-cat" className="wk-field mt-1" value={f.categoryCode} onChange={(e) => set("categoryCode", e.target.value)}>
                 <option value="" disabled>선택</option>{categories.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
               </select>
             </label>
           </div>
-          <label className="block text-sm text-[#3e2a1e]">검색 설명 (선택, 160자 · 비우면 요약을 써요) · {f.seoDescription.length}/160<input className="wk-field mt-1" maxLength={160} value={f.seoDescription} onChange={(e) => set("seoDescription", e.target.value)} /></label>
+          <label className="block text-sm text-[#3e2a1e]">검색 설명 (선택, 160자 · 비우면 요약을 써요) · {f.seoDescription.length}/160<input id="wk-seo" className="wk-field mt-1" maxLength={160} value={f.seoDescription} onChange={(e) => set("seoDescription", e.target.value)} /></label>
           <div className="text-sm text-[#3e2a1e]">
             <p id="wk-rel-label">관련 문서 (최대 8 · 공개 화면에는 공개된 문서만 보여요)</p>
             <ol className="mt-1 space-y-2">
@@ -483,11 +588,11 @@ function Fields({ f, set, isNew, published, items, selfId, categories, figures }
           </div>
           <div className="grid grid-cols-2 gap-2">
             <label className="text-sm text-[#3e2a1e]">처음이라면 순서 (선택 · 비우면 제외)<input type="number" min={1} max={99} className="wk-field mt-1" value={f.featuredRank ?? ""} onChange={(e) => set("featuredRank", e.target.value ? Number(e.target.value) : null)} /></label>
-            <label className="text-sm text-[#3e2a1e]">최종 검토일<input type="date" className="wk-field mt-1" value={f.reviewedAt} onChange={(e) => set("reviewedAt", e.target.value)} /></label>
+            <label className="text-sm text-[#3e2a1e]">최종 검토일<input id="wk-reviewed" type="date" className="wk-field mt-1" value={f.reviewedAt} onChange={(e) => set("reviewedAt", e.target.value)} /></label>
           </div>
           <div className="grid gap-2 sm:grid-cols-[12rem_1fr]">
-            <label className="text-sm text-[#3e2a1e]">이어서 해 보기<select className="wk-field mt-1" value={f.ctaCode} onChange={(e) => set("ctaCode", e.target.value)}>{CTA_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-            {f.ctaCode && <label className="text-sm text-[#3e2a1e]">안내 문구 (120자)<input className="wk-field mt-1" maxLength={120} value={f.ctaText} onChange={(e) => set("ctaText", e.target.value)} /></label>}
+            <label className="text-sm text-[#3e2a1e]">이어서 해 보기<select id="wk-cta" className="wk-field mt-1" value={f.ctaCode} onChange={(e) => set("ctaCode", e.target.value)}>{CTA_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+            {f.ctaCode && <label className="text-sm text-[#3e2a1e]">안내 문구 (120자)<input id="wk-cta-text" className="wk-field mt-1" maxLength={120} value={f.ctaText} onChange={(e) => set("ctaText", e.target.value)} /></label>}
           </div>
         </div>
       </details>

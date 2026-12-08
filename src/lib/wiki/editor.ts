@@ -17,7 +17,7 @@ const figure = (x: StoredFigure): FigureInput => ({
 });
 
 const source = (s: Partial<SourceInput>): SourceInput =>
-  ({ title: s.title ?? '', publisher: s.publisher ?? '', url: s.url ?? '', kind: s.kind ?? 'LAW', checkedAt: s.checkedAt ?? '' });
+  ({ title: s.title ?? '', publisher: s.publisher ?? '', url: s.url ?? '', kind: s.kind ?? '', checkedAt: s.checkedAt ?? '' });
 
 export const fromArticle = (a: AdminArticle): EditorForm => ({
   slug: a.slug, aliases: [...a.aliases], type: a.type, categoryCode: a.categoryCode, titleKo: a.titleKo, titleEn: a.titleEn ?? '',
@@ -37,7 +37,8 @@ export const fromRevision = (r: AdminRevision, current: EditorForm): EditorForm 
 export const toDraft = (f: EditorForm, figures = WIKI_FIGURES): DraftFields => ({
   type: f.type, categoryCode: f.categoryCode, titleKo: f.titleKo.trim(), titleEn: f.titleEn.trim(), summary: f.summary.trim(), bodyMd: f.bodyMd,
   seoDescription: f.seoDescription.trim(),
-  sources: f.sources.map((s) => ({ ...s, title: s.title.trim(), publisher: s.publisher.trim(), url: s.url.trim() }))
+  // An unchosen kind goes as null (the BE takes null, not ""); the public page then shows no kind.
+  sources: f.sources.map((s) => ({ ...s, title: s.title.trim(), publisher: s.publisher.trim(), url: s.url.trim(), kind: s.kind || (null as unknown as string) }))
     .filter((s) => s.title || s.publisher || s.url),
   related: f.related.map((r) => ({ articleId: r.articleId, note: r.note.trim() })), ctaCode: f.ctaCode, ctaText: f.ctaCode ? f.ctaText.trim() : '',
   featuredRank: f.featuredRank, reviewedAt: f.reviewedAt,
@@ -98,8 +99,9 @@ export function sourceWarnings(f: EditorForm): { text: string; n: number; field:
   return f.sources.flatMap((s, i) => {
     if (!s.title.trim()) return [];
     const noUrl = !s.url.trim();
-    const miss = [noUrl && '주소', !s.checkedAt && '확인일'].filter(Boolean);
-    return miss.length ? [{ text: `출처 ${i + 1}에 ${miss.join('·')}이 없어요`, n: i + 1, field: `wk-src-${i}-${noUrl ? 'url' : 'date'}` }] : [];
+    const miss = [noUrl && '주소', !s.checkedAt && '확인일', !s.kind && '종류'].filter(Boolean);
+    const field = noUrl ? 'url' : !s.checkedAt ? 'date' : 'kind';
+    return miss.length ? [{ text: `출처 ${i + 1}에 ${miss.join('·')}이 없어요`, n: i + 1, field: `wk-src-${i}-${field}` }] : [];
   });
 }
 
