@@ -6,7 +6,7 @@ import { useAuthStore } from "@/store/authStore";
 import { Paper } from "@/components/wiki/WikiChrome";
 import { AdminSwitch } from "../../_components/AdminSwitch";
 
-export type LoadState = "loading" | "ok" | "hidden" | "error";
+export type LoadState = "loading" | "ok" | "hidden" | "error" | "off";
 
 /** Loads once auth is known. 401/403 → "hidden" so the screen reveals nothing, like the other admin screens. */
 export function useOperatorLoad<T>(load: () => Promise<T>, deps: unknown[]) {
@@ -20,7 +20,12 @@ export function useOperatorLoad<T>(load: () => Promise<T>, deps: unknown[]) {
     let live = true;
     setState("loading");
     load().then((d) => { if (live) { setData(d); setState("ok"); } })
-      .catch((e) => { if (live) setState(e instanceof ApiResponseError && (e.status === 401 || e.status === 403) ? "hidden" : "error"); });
+      .catch((e) => {
+        if (!live) return;
+        if (e instanceof ApiResponseError && (e.status === 401 || e.status === 403)) setState("hidden");
+        // BE flag off (design G-5): retrying will not help, so say so instead of "새로 고침".
+        else setState(e instanceof ApiResponseError && (e.data as { code?: string } | undefined)?.code === "WIKI_DISABLED" ? "off" : "error");
+      });
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- callers pass the values load() reads
   }, [isInitialized, isAuthenticated, tick, ...deps]);
@@ -44,6 +49,7 @@ export function AdminWikiPage({ active, state, banner, wide = false, children }:
                 <AdminSwitch active={active} />
                 {state === "loading" && <p role="status" className="text-sm">불러오는 중…</p>}
                 {state === "error" && <p role="alert" className="text-sm text-[#9a3b1f]">불러오지 못했어요. 새로 고침해 다시 시도해 주세요.</p>}
+                {state === "off" && <div role="status"><p className="wk-serif text-lg font-bold text-[#3e2a1e]">위키 기능이 꺼져 있어요</p><p className="mt-1 text-sm">서버(BE) 배포 환경 변수 WIKI_ENABLED를 true로 바꿔 다시 배포한 뒤, 이 화면을 새로 고침해 주세요.</p></div>}
                 {state === "ok" && children}
               </>
             )}
