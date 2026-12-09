@@ -29,7 +29,8 @@ function stripComment(line: string) {
 const inlineList = (v: string) => v.slice(1, -1).split(',').map((x) => unquote(x.trim())).filter(Boolean);
 
 export function splitFrontMatter(text: string): { meta: Record<string, Val>; body: string; problems: string[] } {
-  const src = text.replace(/^﻿/, '').replace(/\r\n?/g, '\n');
+  // An AI answer often wraps the whole file in a ``` fence; unwrap it so the front matter is read.
+  const src = text.replace(/^﻿/, '').replace(/\r\n?/g, '\n').replace(/^\s*```[\w-]*[ \t]*\n(---[\s\S]*?)\n```\s*$/, '$1');
   const meta: Record<string, Val> = {};
   const problems: string[] = [];
   if (!/^---[ \t]*\n/.test(src)) return { meta, body: src, problems };
@@ -254,3 +255,59 @@ sources:
 
 [^1]: 각주. 본문의 [^1] 자리에 번호가 붙어요. 출처 목록(sources)은 문서 끝 ‘참고 자료’로 따로 나와요.
 `;
+
+// shortcut: a value with both quote kinds and " #" loses its tail, and line breaks become spaces; titles and summaries rarely have either.
+const q = (v: string) => {
+  const s = v.replace(/\s*\r?\n\s*/g, ' ').trim();
+  if (s && !/#|^["'[]|^[A-Za-z][\w-]*:/.test(s)) return s;
+  return s.includes('"') ? `'${s}'` : `"${s}"`;
+};
+
+/**
+ * "마크다운으로 내려받기": the form in the same shape applyImport reads, so a downloaded file imports back unchanged.
+ * Not in the format (left out): figures, related-doc notes, featured order.
+ */
+export function toImportMd(f: EditorForm, items: ListItem[]): string {
+  const out = ['---'];
+  const line = (k: string, v: string) => out.push(`${k}: ${q(v)}`);
+  const rows = (k: string, list: string[]) => { if (list.length) out.push(`${k}:`, ...list.map((x) => `  - ${q(x)}`)); };
+  if (f.slug.trim()) line('slug', f.slug.trim());
+  out.push(`type: ${f.type}`);
+  if (f.categoryCode) out.push(`category: ${f.categoryCode}`);
+  line('titleKo', f.titleKo); // always written: without it a body starting with "# x" would become the title
+  if (f.titleEn.trim()) line('titleEn', f.titleEn);
+  rows('aliases', f.aliases);
+  if (f.summary.trim()) line('summary', f.summary);
+  if (f.seoDescription.trim()) line('seoDescription', f.seoDescription);
+  rows('related', f.related.map((r) => items.find((i) => i.id === r.articleId)?.slug).filter((x): x is string => !!x));
+  if (f.ctaCode) { out.push(`cta: ${f.ctaCode}`); if (f.ctaText.trim()) line('ctaText', f.ctaText); }
+  if (f.reviewedAt) out.push(`reviewedAt: ${f.reviewedAt}`);
+  const sources = f.sources.filter((s) => s.title.trim() || s.publisher.trim() || s.url.trim());
+  if (sources.length) {
+    out.push('sources:');
+    for (const s of sources) {
+      out.push(`  - title: ${q(s.title)}`);
+      if (s.publisher.trim()) out.push(`    publisher: ${q(s.publisher)}`);
+      if (s.kind) out.push(`    kind: ${s.kind}`);
+      if (s.url.trim()) out.push(`    url: ${q(s.url)}`);
+      if (s.checkedAt) out.push(`    checkedAt: ${s.checkedAt}`);
+    }
+  }
+  out.push('---', '', f.bodyMd.replace(/\s+$/, ''), '');
+  return out.join('\n');
+}
+
+/** "AI에게 줄 안내문 복사": asks for this exact shape; checking and saving stay with the operator. */
+export const importAiPrompt = (categories: { code: string; name: string }[]) => `아래 형식의 마크다운 파일 하나로 위스키 위키 문서 초안을 써 주세요.
+
+- 주제: (여기에 주제를 적어 주세요)
+- 답은 이 파일 내용만 주세요. 맨 첫 줄은 ---로 시작하고, 앞뒤 설명이나 코드 블록 표시(\`\`\`)는 넣지 마세요.
+- 맨 위 --- 사이의 항목 이름은 예시와 똑같이 쓰고, 모르는 항목은 그 줄을 지워 주세요.
+- 예시 값(sherry-cask, 셰리 캐스크, example.org 등)은 그대로 쓰지 마세요. reviewedAt·checkedAt·related·cta·ctaText 줄은 지워 주세요(사람이 확인한 뒤 채워요).
+- 출처: 인터넷 검색으로 직접 열어 본 페이지만 sources에 적고, url은 그 페이지 주소를 그대로 적어 주세요. 직접 열어 보지 못했다면 sources와 출처 각주를 모두 지우고 본문 맨 위에 "출처 확인 필요"라고 적어 주세요. 출처를 지어내지 마세요.
+- category는 다음 코드 중 하나: ${categories.map((c) => `${c.code}(${c.name})`).join(', ') || '(목록 없음 — 그 줄을 지워 주세요)'}
+- 본문은 ## 소제목으로 나누고, 그림·HTML은 쓰지 마세요. 각주는 문장 끝 [^1]과 맨 아래 [^1]: 설명 형식으로 써 주세요.
+- 숫자·연도·법 규정처럼 틀리기 쉬운 내용은 본문에 출처 각주를 달아 주세요.
+
+형식:
+${IMPORT_TEMPLATE}`;

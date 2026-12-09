@@ -18,7 +18,7 @@ import type { Check } from "@/lib/wiki/editor";
 import { AdminDialog, AdminWikiPage, btnDanger, btnLine, btnPrimary, btnText, useOperatorLoad } from "./shell";
 import { FIGURE_LIST_URL, previewFigures, WIKI_FIGURES, type FigureFile } from "@/lib/wiki/figures";
 import { FiguresField } from "./FiguresField";
-import { applyImport, IMPORT_MAX_BYTES, IMPORT_TEMPLATE, type ImportWarning } from "@/lib/wiki/importMd";
+import { applyImport, importAiPrompt, IMPORT_MAX_BYTES, IMPORT_TEMPLATE, toImportMd, type ImportWarning } from "@/lib/wiki/importMd";
 
 type Category = { code: string; name: string };
 type Band = { kind: "ok" | "warn"; text: string; retry?: boolean };
@@ -91,6 +91,9 @@ export default function Editor({ id }: { id: number | null }) {
   const [pasting, setPasting] = useState(false);
   const [visited, setVisited] = useState<number[]>([]);
   const [pasteText, setPasteText] = useState("");
+  // Copy result; on failure the text stays on screen to select by hand.
+  const [copied, setCopied] = useState<{ ok: boolean; text: string; manual?: string } | null>(null);
+  const [downloaded, setDownloaded] = useState("");
   const [dragging, setDragging] = useState(false);
   const dropRef = useRef<((files: File[]) => void) | null>(null);
   // A file dragged onto the editor imports like the file button; without this the browser opens the file and leaves the page.
@@ -260,6 +263,21 @@ export default function Editor({ id }: { id: number | null }) {
     if (new Blob([pasteText]).size > IMPORT_MAX_BYTES) return refuse("붙여넣은 텍스트를", "200KB를 넘어서 불러오지 않았어요.");
     if (importText("붙여넣은 텍스트를", pasteText)) { setPasting(false); setPasteText(""); }
   };
+  // The current input, saved or not, in the import format; the browser saves it (nothing goes to the server).
+  const download = () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([toImportMd(f, items)], { type: "text/markdown;charset=utf-8" }));
+    // Without a slug the Korean title names the file, so several drafts do not all become "새-문서 (n).md".
+    a.download = `${(f.slug.trim() || f.titleKo.trim().replace(/[\\/:*?"<>|]/g, "").slice(0, 60) || "새-문서")}.md`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    const kept = f.related.filter((r) => items.some((i) => i.id === r.articleId)).length;
+    setDownloaded(`‘${a.download}’로 내려받았어요. 서버에는 저장되지 않았고, 그림·관련 문서 메모·처음이라면 순서는 빠졌어요.${kept < f.related.length ? ` 관련 문서는 ${f.related.length}건 중 ${kept}건만 넣었어요.` : ""}`);
+  };
+  const copy = (what: string, text: string, after = "") => navigator.clipboard.writeText(text).then(
+    () => setCopied({ ok: true, text: `${what}을 복사했어요.${after}` }),
+    () => setCopied({ ok: false, text: `${what}을 복사하지 못했어요(브라우저가 막았을 수 있어요). 아래 상자에서 직접 선택해 복사해 주세요.`, manual: text }),
+  );
   // No drop while a dialog is open: the import would land behind it.
   dropRef.current = dialog ? null : (files) => {
     if (files.length === 1) void importFile(files[0]);
@@ -329,14 +347,24 @@ export default function Editor({ id }: { id: number | null }) {
             onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void importFile(file); }} />
         </label>
         <button type="button" aria-expanded={pasting} aria-controls="wk-paste-box" onClick={() => { setPasting(!pasting); if (!pasting) setFocusField("wk-paste"); }} className={`${btnLine} ${pasting ? "bg-[#3e2a1e]/10 font-semibold" : ""}`}>텍스트 붙여넣어 불러오기</button>
+        <button type="button" onClick={download} className={btnLine}>마크다운으로 내려받기</button>
         <span className="hidden text-sm text-[#4a3a2e] lg:inline">.md 파일을 이 화면에 끌어다 놓아도 돼요</span>
-        <details className="min-w-0 basis-full text-sm text-[#3e2a1e] sm:basis-auto">
+        <details className="min-w-0 basis-full text-sm text-[#3e2a1e] sm:basis-auto" onToggle={() => setCopied(null)}>
           <summary className="flex min-h-11 cursor-pointer items-center text-[#7a4a1d] underline">파일 형식 보기</summary>
           <p className="mt-1 text-xs text-[#5c4a39]">.md 파일 하나로 입력칸을 채워요. 파일에 있는 항목만 바뀌고, 저장은 ‘초안 저장’을 눌러야 해요. 그림은 그림 칸에서 따로 넣어요.
             필수는 제목(한)과 주소(새 문서)이고, 공개하려면 요약·분야·출처 1건 이상이 있어야 해요. 분야: {categories.map((c) => `${c.code}(${c.name})`).join(" · ") || "목록을 불러오지 못했어요"}</p>
-          <pre className="mt-2 max-h-80 overflow-auto rounded border border-[#3e2a1e]/20 bg-white/70 p-3 text-xs leading-relaxed">{IMPORT_TEMPLATE}</pre>
+          <p className="mt-1 text-xs text-[#5c4a39]">‘마크다운으로 내려받기’는 지금 입력(저장 전 포함)을 이 형식으로 내려받아요. 그림·관련 문서 메모·처음이라면 순서는 형식에 없어서 빠져요.</p>
+          <p className="mt-2 text-xs font-semibold text-[#7a2e14]">AI가 쓴 내용과 출처는 틀리거나 지어낸 것일 수 있어요. 불러온 뒤 출처 링크를 직접 열어 확인하고 저장해 주세요.</p>
+          <div className="mt-1 flex flex-wrap gap-2">
+            <button type="button" onClick={() => void copy("형식", IMPORT_TEMPLATE)} className={btnLine}>형식 복사</button>
+            <button type="button" onClick={() => void copy("AI에게 줄 안내문", importAiPrompt(categories), " 붙여넣은 뒤 ‘주제’ 줄을 채워 주세요.")} className={btnLine}>AI에게 줄 안내문 복사</button>
+          </div>
+          <p role="status" className={`mt-1 text-xs ${copied?.ok === false ? "text-[#9a3b1f]" : "text-[#2f5a2f]"}`}>{copied?.text}</p>
+          {copied?.manual && <textarea readOnly aria-label="복사할 내용" rows={8} className="wk-field mt-1 font-mono text-xs" value={copied.manual} onFocus={(e) => e.currentTarget.select()} />}
+          <pre tabIndex={0} aria-label="파일 형식 예시" className="mt-2 max-h-80 overflow-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7a4a1d] rounded border border-[#3e2a1e]/20 bg-white/70 p-3 text-xs leading-relaxed">{IMPORT_TEMPLATE}</pre>
         </details>
       </div>
+      <p role="status" className="mt-1 text-xs text-[#2f5a2f]">{downloaded}</p>
       {pasting && (
         <div id="wk-paste-box" className="mt-2 rounded border border-[#3e2a1e]/25 bg-white/70 p-3">
           <label htmlFor="wk-paste" className="text-sm font-semibold text-[#3e2a1e]">불러올 마크다운 <span className="font-normal text-[#5c4a39]">파일 형식과 같아요 · 저장은 ‘초안 저장’을 눌러야 해요</span></label>

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import type { ListItem } from "@/api/wikiAdminApi";
 import { emptyForm, fromArticle } from "./editor";
-import { applyImport, IMPORT_TEMPLATE, splitFrontMatter, type ImportContext, type ImportResult } from "./importMd";
+import { applyImport, importAiPrompt, IMPORT_TEMPLATE, splitFrontMatter, toImportMd, type ImportContext, type ImportResult } from "./importMd";
 
 const item = (id: number, slug: string, titleKo: string, status: ListItem["status"] = "PUBLISHED"): ListItem =>
   ({ id, slug, status, titleKo, categoryCode: "cask", hasUnpublishedChanges: false, draftUpdatedAt: "" });
@@ -180,4 +180,43 @@ test("U-12 관련 문서는 8건까지, 넘는 것은 경고", () => {
   const r = applyImport(emptyForm(), `---\nrelated: [${items.map((x) => x.slug).join(", ")}]\n---\n`, ctx({ items }));
   assert.equal(r.form.related.length, 8);
   assert.ok(texts(r).some((w) => w.includes("8건까지") && w.includes("d9")));
+});
+
+test("U-13 내려받기 → 다시 불러오기: 형식에 있는 항목은 그대로, 까다로운 값도 유지, 경고 없음", () => {
+  const items = [item(1, "maturation-cask", "숙성 캐스크"), item(2, "cask-finishing", "캐스크 피니싱")];
+  const f = {
+    ...emptyForm(), slug: "sherry-cask", type: "GUIDE" as const, categoryCode: "cask", titleKo: "셰리 # 캐스크", titleEn: "'Sherry' Cask",
+    aliases: ["셰리통, 오크", "abv: 40", "[버트]"], summary: '"올로로소" 셰리를 담았던 통', seoDescription: "검색: 셰리", reviewedAt: "2026-12-09",
+    related: [{ articleId: 2, note: "" }, { articleId: 1, note: "" }], ctaCode: "WHISKY_RECOMMEND", ctaText: "추천받기 #1",
+    sources: [{ title: "Regs: 2009", publisher: "UK Gov", kind: "LAW", url: "https://www.sherry.wine/#rules", checkedAt: "2026-12-09" },
+      { title: "책", publisher: "", kind: "", url: "", checkedAt: "" }],
+    bodyMd: "# 본문 첫 줄\n\n## 정의\n\n**셰리 캐스크**는 통이다.[^1]\n\n[^1]: 각주",
+  };
+  const r = applyImport(emptyForm(), toImportMd(f, items), ctx({ items }));
+  assert.deepEqual(texts(r), ["출처 2: 종류가 없어요. 출처 2의 ‘종류’에서 고르세요."], "종류 없는 출처 안내만");
+  assert.deepEqual({ ...r.form, figures: f.figures }, f);
+});
+
+test("U-14 빈 항목은 줄을 쓰지 않고, 다시 불러와도 경고 없음", () => {
+  const f = { ...emptyForm(), titleKo: "", bodyMd: "# 제목처럼 보이는 줄\n본문" };
+  const md = toImportMd(f, []);
+  for (const k of ["slug:", "aliases", "summary", "related", "cta", "sources", "reviewedAt"]) assert.ok(!md.includes(k), k);
+  const r = applyImport(emptyForm(), md, ctx());
+  assert.deepEqual(texts(r), []);
+  assert.equal(r.form.titleKo, "", "본문 첫 # 줄을 제목으로 가져가지 않음");
+  assert.equal(r.form.bodyMd, f.bodyMd);
+});
+
+test("U-15 AI 안내문: 형식·분야 코드(이름)·지어내지 말 것", () => {
+  const p = importAiPrompt([{ code: "cask", name: "캐스크·숙성" }]);
+  assert.ok(p.includes(IMPORT_TEMPLATE) && p.includes("cask(캐스크·숙성)") && p.includes("지어내지"));
+  for (const w of ["맨 첫 줄은 ---", "예시 값", "reviewedAt·checkedAt", "직접 열어 본 페이지", "출처 확인 필요"]) assert.ok(p.includes(w), w);
+});
+
+test("U-16 AI 답이 ``` 울타리로 감싸져 있어도 머리말을 읽음, 머리말 없는 코드 블록 본문은 그대로", () => {
+  const r = applyImport(emptyForm(), "```markdown\n---\ntitleKo: 울타리\n---\n본문\n```\n", ctx());
+  assert.equal(r.form.titleKo, "울타리");
+  assert.equal(r.form.bodyMd, "본문");
+  const code = applyImport(emptyForm(), "```js\nconst a = 1;\n```", ctx());
+  assert.equal(code.form.bodyMd, "```js\nconst a = 1;\n```");
 });

@@ -514,6 +514,46 @@ titleKo: 끌어다 놓기 ${t}
     expect(page.url(), "화면을 떠나지 않음").toBe(url);
   });
 
+  test("MI-5 마크다운으로 내려받기 → 다른 새 문서에서 다시 불러오기 · 형식/AI 안내문 복사", async ({ context, page }, info) => {
+    await signIn(context, cred.email);
+    const s = `zz-mi5-${RUN}-${info.project.name}`;
+    const t = `내려받기 시험 ${RUN} ${info.project.name}`;
+    await page.goto("/admin/wiki/new");
+    await expect(page.getByRole("heading", { name: "새 문서" })).toBeVisible();
+    await page.getByRole("button", { name: "텍스트 붙여넣어 불러오기" }).click();
+    await page.locator("#wk-paste").fill(`---\nslug: ${s}\ntitleKo: "${t} # 샵"\naliases:\n  - "쉼표, 별칭 ${s}"\n---\n\n## 정의\n\n**셰리(Sherry)**는 본문.`);
+    await page.getByRole("button", { name: "입력칸 채우기" }).click();
+    const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "마크다운으로 내려받기" }).click()]);
+    expect(file.suggestedFilename()).toBe(`${s}.md`);
+    await expect(page.getByRole("status").filter({ hasText: `‘${s}.md’로 내려받았어요. 서버에는 저장되지 않았고` })).toBeVisible();
+    const text = fs.readFileSync((await file.path())!, "utf8");
+    expect(text).toContain(`titleKo: "${t} # 샵"`);
+    expect(await publicStatus(page, `/wiki/${s}`), "내려받기는 서버에 저장하지 않음").toBe(404);
+
+    const p2 = await context.newPage();
+    await p2.goto("/admin/wiki/new");
+    await p2.getByLabel("마크다운 파일 불러오기").setInputFiles({ name: `${s}.md`, mimeType: "text/markdown", buffer: Buffer.from(text) });
+    await expect(p2.locator("#wk-title")).toHaveValue(`${t} # 샵`);
+    await expect(p2.locator("#wk-slug")).toHaveValue(s);
+    await expect(p2.locator("#wk-md")).toHaveValue("## 정의\n\n**셰리(Sherry)**는 본문.");
+    await expect(p2.getByRole("button", { name: `별칭 쉼표, 별칭 ${s} 삭제` }), "쉼표가 든 별칭도 하나로").toBeVisible();
+    await expect(p2.getByRole("status").filter({ hasText: "불러왔어요" })).not.toContainText("확인할 것");
+    await p2.close();
+
+    if (info.project.name === "tablet") return; // WebKit: no clipboard permission to grant in Playwright
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.getByText("파일 형식 보기").click();
+    await page.getByRole("button", { name: "형식 복사" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "형식을 복사했어요." })).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("titleKo: 셰리 캐스크");
+    await page.getByRole("button", { name: "AI에게 줄 안내문 복사" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "AI에게 줄 안내문을 복사했어요. 붙여넣은 뒤 ‘주제’ 줄을 채워 주세요." })).toBeVisible();
+    const prompt = await page.evaluate(() => navigator.clipboard.readText());
+    expect(prompt).toContain("지어내지");
+    expect(prompt).toMatch(/cask\(/);
+    expect(await axe(page), "형식 보기 열림").toEqual([]);
+  });
+
   test("R-1·A-1 반응형(입력/미리보기 탭 · 두 칸)과 axe", async ({ context, page, isMobile }) => {
     await signIn(context, cred.email);
     if (!isMobile) await page.setViewportSize({ width: 1280, height: 900 });
