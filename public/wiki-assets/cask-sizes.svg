@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 196" width="340" height="196" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif">
+  <rect width="340" height="196" fill="#fbf7f0"/>
+  <text x="16" y="28" font-size="15" font-weight="700" fill="#3b2a1a">통 크기 비교 (대략)</text>
+  <g font-size="14" fill="#3b2a1a">
+    <text x="16" y="66">배럴</text>
+    <rect x="96" y="52" width="64" height="20" rx="4" fill="#c58a3d"/>
+    <text x="168" y="67">약 200L</text>
+    <text x="16" y="114">혹스헤드</text>
+    <rect x="96" y="100" width="80" height="20" rx="4" fill="#a8692a"/>
+    <text x="184" y="115">약 250L</text>
+    <text x="16" y="162">버트</text>
+    <rect x="96" y="148" width="160" height="20" rx="4" fill="#7a4a1e"/>
+    <text x="264" y="163">약 500L</text>
+  </g>
+</svg>

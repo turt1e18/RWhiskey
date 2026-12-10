@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import WishButton from "@/components/recommendations/WishButton";
+import { WikiTermLink } from "@/components/wiki/WikiTermLink";
+import type { WikiTerm } from "@/lib/wiki/terms";
 import { NOTES_V2, noteWriteHref } from "@/lib/notes/flag";
 import { motion, useReducedMotion } from "framer-motion";
 import WhiskeyLoadingOverlay from "@/components/recommendations/WhiskeyLoadingOverlay";
@@ -750,8 +752,8 @@ export default function VerifiedWhiskeyPreviewPage() {
                     <dl className="mt-4 grid grid-cols-2 gap-4">
                     <Fact label="세부 산지" value={selected.region ? facetLabel("region", selected.region, facets) : null} />
                     <Fact label="병입 구분" value={selected.edition} />
-                    <Fact label="숙성 통" value={selected.details?.experience?.maturationCasks.map(caskLabel).join(" · ") || null} />
-                    <Fact label="피니시 통" value={selected.details?.experience?.finishCasks.map(caskLabel).join(" · ") || null} />
+                    <Fact label="숙성 통" term="maturationCask" value={selected.details?.experience?.maturationCasks.map(caskLabel).join(" · ") || null} />
+                    <Fact label="피니시 통" term="finishCask" value={selected.details?.experience?.finishCasks.map(caskLabel).join(" · ") || null} />
                     <Fact label="캐스크 번호" value={selected.details?.experience?.caskNumber ?? null} />
                     <Fact label="배치" value={selected.batchCode ?? null} />
                     <Fact label="증류 연도" value={selected.vintageYear ? String(selected.vintageYear) : null} />
@@ -829,7 +831,7 @@ function FacetField({ label, value, options, countries = [], strength, onChange,
       : "이 취향에 맞는 병은 아직 없지만, 다른 병을 추천할 수 있어요." : undefined} />;
 }
 
-function Fact({ label, value }: { label: string; value: string | null }) {
+function Fact({ label, value, term }: { label: string; value: string | null; term?: WikiTerm }) {
   if (!value) return null;
-  return <div><dt className="text-xs text-stone-600">{label}</dt><dd className="mt-1 break-words font-medium">{value}</dd></div>;
+  return <div><dt className="text-xs text-stone-600">{label}{term && <WikiTermLink term={term} label={label} />}</dt><dd className="mt-1 break-words font-medium">{value}</dd></div>;
 }

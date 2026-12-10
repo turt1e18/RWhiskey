@@ -14,7 +14,20 @@ const SECURITY_HEADERS = [
 
 const nextConfig: NextConfig = {
   async headers() {
-    return [{ source: "/:path*", headers: SECURITY_HEADERS }];
+    return [
+      { source: "/:path*", headers: SECURITY_HEADERS },
+      // 위키 그림(PLAN-WIKI-IMAGES 3-3-8): 주소를 직접 열어도 SVG 안 스크립트가 돌지 않게 하고, 이름을 바꾸는 규칙(-v2)이 있어 영구 캐시.
+      // 같은 키는 뒤 규칙이 덮어쓰므로 frame-ancestors를 합친 값으로 둔다.
+      {
+        source: "/wiki-assets/:path*",
+        headers: [
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'; script-src 'none'" },
+          { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
+        ],
+      },
+      // 그림 목록은 새 그림을 넣을 때마다 바뀐다(BE가 저장 때마다 읽음).
+      { source: "/wiki-assets/wiki-figures.json", headers: [{ key: "Cache-Control", value: "public, max-age=0, must-revalidate" }] },
+    ];
   },
 
   async redirects() {

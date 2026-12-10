@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { TastingNoteEntryInterface } from "@/type/TastingNoteInterface";
 import { StarRating } from "./StarRating";
+import { WikiTextLink } from "@/components/wiki/WikiTermLink";
 import { ArrowLeft, Check } from "lucide-react";
 import {
   Dialog,
@@ -100,6 +101,7 @@ export const ReviewView = ({ whisky, onBack, onSubmit }: Props) => {
       <div className="flex-1 space-y-8 overflow-y-auto pr-2 scrollbar-soft pb-4">
         {mode === "basic" ? (
           <>
+            <WikiTextLink term="notes" className="-mb-2 inline-flex min-h-6 items-center text-xs text-[#5c4033]">향·맛·여운 쓰는 법 보기</WikiTextLink>
             <Field label="향 (Nose)">
               <NoteArea
                 value={nose}

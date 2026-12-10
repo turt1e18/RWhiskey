@@ -7,9 +7,11 @@ Disallow: /notes
 Disallow: /contribute
 Disallow: /login
 Disallow: /mood/verified
+Disallow: /wiki/search
 
 # Host
 Host: https://turt1e18.work
 
 # Sitemaps
 Sitemap: https://turt1e18.work/sitemap.xml
+Sitemap: https://turt1e18.work/wiki/sitemap.xml
