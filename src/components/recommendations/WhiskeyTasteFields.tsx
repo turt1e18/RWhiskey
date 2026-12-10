@@ -1,4 +1,5 @@
 "use client";
+import { WikiTermLink } from "@/components/wiki/WikiTermLink";
 import { useState } from "react";
 import type { WhiskeyAroma, WhiskeyProfile, WhiskeyTastePreference, WhiskeyBodyPreference } from "@/type/ApiInterface";
 import { PaperDisclosure, PaperSelect } from "./PaperControls";
@@ -14,7 +15,7 @@ export default function WhiskeyTasteFields({ profile, onChange }: { profile: Whi
   const max = profile.experienceLevel === "BEGINNER" ? 2 : 4;
   return <div className="mt-5">
     <fieldset>
-      <legend className="text-sm font-semibold">어떤 향이 끌리나요? (선택)</legend>
+      <legend className="float-left text-sm font-semibold">어떤 향이 끌리나요? (선택)</legend><WikiTermLink term="aroma" label="향 표현" /><span className="clear-both block" />
       <p className="mt-2 text-xs leading-5 text-stone-600">최대 {max}개를 골라주세요. 잘 모르겠으면 고르지 않아도 됩니다.</p>
       <div className="mt-3 flex flex-wrap gap-2">{aromaOptions.map(({ value, label }) => {
         const active = selected.includes(value);

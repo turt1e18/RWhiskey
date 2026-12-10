@@ -7,6 +7,7 @@
 import { use, useMemo } from "react";
 import RecommendationSearchImage from "@/components/recommendations/RecommendationSearchImage";
 import CocktailFeedbackPanel from "./CocktailFeedbackPanel";
+import { MethodStepText } from "@/components/wiki/WikiTermLink";
 import { CocktailDataInterface } from "@/type/CocktailDataInterface";
 import { ExperienceLevel } from "@/type/CocktailInterface";
 
@@ -181,7 +182,7 @@ export default function AfterScreen(props: AfterScreenProps) {
                 {resultData?.method?.map((step, idx) => (
                   <div key={idx} className="flex gap-2 text-[12px] text-black font-medium">
                     <span className="text-stone-600 font-bold shrink-0">{idx + 1}.</span>
-                    <p className="leading-snug">{step}</p>
+                    <p className="leading-snug"><MethodStepText text={step} /></p>
                   </div>
                 ))}
               </div>

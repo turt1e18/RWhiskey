@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import type { APIRequestContext } from "@playwright/test";
 
 // 시험 계정·비밀번호·인증 상태는 Git이 무시하는 e2e/.auth 에만 둔다. 로그·보고서에 값을 출력하지 않는다.
 export const AUTH_DIR = path.join(__dirname, "..", ".auth");
@@ -35,6 +36,17 @@ export function account(role: string): Account {
 
 // 로컬 시험 환경 전용: 이메일 수신 없이 BE 회원가입 경로를 쓰기 위해 "인증 완료" 플래그만 Redis에 세운다.
 // 실제 메일 수신 검증은 auth-email.spec.ts 에서 따로 한다.
+// Since SEC-002 the BE accepts a verification only from the session that entered the code, so a Redis flag alone no longer works.
+// The code hash below is BCrypt(TEST_EMAIL_CODE): a fixed local test code, not a secret.
+export const TEST_EMAIL_CODE = "246810";
+const TEST_EMAIL_CODE_HASH = "$2a$10$wEL1iuoslSNDBZisGVSHAuJlS2bDYtXi3ZuGL0X499d/l7bJuz71u";
+/** Puts a known code in Redis and verifies it with this request context, so its session carries the BE ticket. */
+export async function verifyEmailInSession(be: APIRequestContext, email: string) {
+  redisSet(`email:verify:code:${email}`, TEST_EMAIL_CODE_HASH, 300);
+  const res = await be.post("/api/auth/email/verify", { data: { email, emailCode: TEST_EMAIL_CODE } });
+  if (!res.ok()) throw new Error(`email verify status ${res.status()}`);
+}
+
 export function markEmailVerified(email: string) {
   redisSet(`email:verify:verified:${email}`, "true", 1800);
 }

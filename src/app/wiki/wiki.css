@@ -1,0 +1,81 @@
+/* Wiki screens (design F-3~F-8): the service's wood background and paper slip, tuned for long reading. Ported from the P-1 prototype. */
+.wk-wood {
+  min-height: 100vh;
+  background: radial-gradient(circle at 50% 0%, rgba(255, 245, 200, 0.10) 0%, rgba(26, 17, 13, 0.96) 55%, #1a110d 100%), #1a110d;
+  color: #ededed;
+}
+.wk-paper {
+  background-color: #f4f1ea;
+  color: #2c2c2c;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+}
+.wk-paper-edge {
+  height: 4px;
+  background: repeating-linear-gradient(to right, #3e2a1e 0 12px, transparent 12px 16px);
+}
+.wk-serif { font-family: 'Noto Serif KR', 'Nanum Myeongjo', Georgia, serif; }
+
+/* Long-form reading: 68ch measure, 1.8 line height, single colour paper behind text. */
+.wk-prose { max-width: 68ch; font-size: 16px; line-height: 1.8; word-break: keep-all; overflow-wrap: anywhere; }
+@media (min-width: 640px) { .wk-prose { font-size: 17px; } }
+@media (min-width: 1536px) { .wk-prose { font-size: 18px; } }
+.wk-prose h2 { font-family: 'Noto Serif KR', Georgia, serif; font-size: 1.35em; font-weight: 700; color: #3e2a1e; margin: 2.2em 0 0.6em; padding-bottom: 0.3em; border-bottom: 1px solid rgba(62, 42, 30, 0.2); scroll-margin-top: 80px; }
+.wk-prose h3 { font-size: 1.1em; font-weight: 700; color: #3e2a1e; margin: 1.6em 0 0.4em; }
+.wk-prose p { margin: 0 0 1em; }
+.wk-prose ul, .wk-prose ol { margin: 0 0 1em; padding-left: 1.4em; }
+.wk-prose ul { list-style: disc; }
+.wk-prose ol { list-style: decimal; }
+.wk-prose li { margin: 0.25em 0; }
+.wk-prose a { color: #7a4a1d; text-decoration: underline; text-underline-offset: 3px; }
+.wk-prose strong { color: #1f1712; }
+.wk-prose blockquote { margin: 0 0 1em; padding: 0.4em 1em; border-left: 3px solid #9b8b7e; color: #4a3a2e; background: rgba(155, 139, 126, 0.08); }
+.wk-prose table { width: 100%; border-collapse: collapse; margin: 0 0 1.2em; font-size: 0.92em; }
+.wk-prose th, .wk-prose td { border: 1px solid rgba(62, 42, 30, 0.25); padding: 0.5em 0.7em; text-align: left; vertical-align: top; }
+.wk-prose th { background: rgba(62, 42, 30, 0.07); }
+.wk-prose th[scope='row'] { white-space: nowrap; }
+.wk-prose sup { font-size: 0.72em; }
+.wk-table-wrap { overflow-x: auto; }
+.wk-table-wrap:focus-visible { outline: 2px solid #856236; outline-offset: 2px; }
+
+/* :where() keeps specificity at 0 so Tailwind width utilities (sm:w-40) win. */
+:where(.wk-field) { width: 100%; }
+.wk-field { border: 1px solid #8a7560; /* 3:1+ against paper and white (WCAG 1.4.11) */ background: #fffdf8; color: #2c2c2c; border-radius: 4px; padding: 0.55rem 0.7rem; font-size: 15px; min-height: 44px; }
+@media (max-width: 1023px) { html:has(#wk-msg) { scroll-padding-bottom: 5rem; } } /* admin editor: keep focused fields above the fixed bar */
+.wk-field:focus { outline: 2px solid #856236; outline-offset: 1px; }
+select.wk-field {
+  appearance: none;
+  padding-right: 2.2rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%233e2a1e' stroke-width='1.6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+}
+/* Disabled buttons stay readable (no faded opacity); the reason is written next to them. */
+.wk-wood button:disabled { background: #e6dfd4; color: #5c4a39; border: 1px dashed #9b8b7e; cursor: not-allowed; }
+/* The service's dotted order-slip card, used only for the "이어서 해 보기" card. */
+.wk-order-card { background: #fffdf8; border: 2px dashed rgba(62, 42, 30, 0.55); border-radius: 4px; box-shadow: 0 2px 0 rgba(62, 42, 30, 0.08); }
+.wk-source:target { background: rgba(232, 200, 143, 0.35); }
+.wk-prose sup a { padding: 0 2px; text-underline-offset: 2px; }
+.wk-prose sup:target a { background: rgba(232, 200, 143, 0.5); }
+.wk-toc > summary::after { content: '▾'; margin-left: auto; }
+.wk-toc[open] > summary::after { content: '▴'; }
+.wk-chip { display: inline-flex; align-items: center; gap: 0.35rem; border: 1px solid rgba(74, 55, 40, 0.3); border-radius: 999px; padding: 0.2rem 0.65rem; font-size: 13px; color: #3e2a1e; background: #fffdf8; }
+.wk-prose .footnotes { margin-top: 2.5em; font-size: 0.9em; color: #4a3a2e; }
+.wk-prose .wk-footnote-label { font-size: 1.05em; margin-top: 0; }
+.wk-prose .footnotes li:target { background: rgba(232, 200, 143, 0.35); }
+.wk-prose code { font-size: 0.9em; background: rgba(62, 42, 30, 0.08); padding: 0.1em 0.3em; border-radius: 3px; }
+.wk-prose hr { border: 0; border-top: 1px dashed rgba(62, 42, 30, 0.3); margin: 2em 0; }
+
+/* Wiki figures (design P-1): box sized from the stored ratio, never wider than the text or 1.5x the file, shimmer only after 200ms. */
+.wk-figure { margin: 0.4em 0 1.8em; width: 100%; }
+.wk-figure:focus { outline: none; }
+.wk-figure:focus-visible { outline: 2px solid #856236; outline-offset: 4px; }
+.wk-figure-box { position: relative; overflow: hidden; border-radius: 4px; background: #ebe2d2; }
+.wk-figure-box img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.wk-figure-slow::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 20%, rgba(255, 255, 255, 0.55) 50%, transparent 80%); animation: wk-shimmer 1.2s linear infinite; }
+@keyframes wk-shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .wk-figure-slow::after { content: none; animation: none; } }
+.wk-figure-failed { border: 1px dashed rgba(62, 42, 30, 0.45); border-radius: 4px; background: rgba(255, 255, 255, 0.6); padding: 0.8em 1em; font-size: 0.92em; line-height: 1.6; color: #3e2a1e; }
+.wk-figure-failed p { margin: 0; }
+.wk-figure-failed p + p { margin-top: 0.25em; }
+.wk-figure-caption { margin-top: 0.5em; font-size: 0.9em; line-height: 1.6; color: #4a3a2e; }
+.wk-figure .wk-figure-credit { margin: 0.2em 0 0; font-size: 0.78em; color: #5c4a39; }

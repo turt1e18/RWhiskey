@@ -9,6 +9,7 @@ import {
   type EntryDraft, type EntryServing, type EntrySource, type TastingEntry,
 } from "@/lib/notes/entryDraft";
 import { NOTE_PHOTO_ENABLED } from "@/lib/notes/notePhoto";
+import { WikiTextLink } from "@/components/wiki/WikiTermLink";
 
 interface Props {
   uid: number;
@@ -202,6 +203,7 @@ export function NoteForm({ uid, scope, initial, entryId, nameLocked = false, sou
                 </span>
               </summary>
               <div className="space-y-4 pb-4">
+                <WikiTextLink term="notes" className="inline-flex min-h-6 items-center text-xs text-[#5c4033]">향·맛·여운 쓰는 법 보기</WikiTextLink>
                 {([["nose", "향", "잔에서 처음 올라온 향"], ["palate", "맛", "입 안에서 느껴진 맛"], ["finish", "여운", "삼킨 뒤에 남은 느낌"]] as const).map(([field, name, hint]) => (
                   <div key={field}>
                     <label htmlFor={`note-${field}`} className={label}>{name}</label>
