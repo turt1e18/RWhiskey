@@ -125,14 +125,14 @@ export default function NoteDetailPage() {
               {!entry.memo && !entry.nose && !entry.palate && !entry.finish && entry.rating === null && (
                 <p className="mt-6 text-sm text-[#3e2616]/70">아직 적은 내용이 없어요. 수정에서 느낌을 남겨 보세요.</p>
               )}
-              <div className="mt-8 flex flex-wrap gap-3">
-                <button type="button" onClick={() => { setJustSaved(false); setEditing(true); }} className="min-h-12 flex-1 rounded-sm bg-[#3e2616] font-serif tracking-wider px-4 font-bold text-[#fdfbf7]">
+              <div className="mt-8 flex flex-wrap items-center gap-2 border-t border-[#3e2616]/15 pt-5">
+                <button type="button" onClick={() => { setJustSaved(false); setEditing(true); }} className="min-h-12 flex-1 rounded-md bg-[#3e2616] px-5 font-serif font-bold tracking-wider text-[#fdfbf7] shadow-sm transition hover:bg-[#573620] active:scale-[0.99]">
                   {entry.status === "WISH" ? "마셨어요 · 기록하기" : "수정"}
                 </button>
                 {entry.source === null && (
-                  <Link href={`/notes/new`} className="inline-flex min-h-12 items-center justify-center rounded-sm border border-[#3e2616] font-serif tracking-wider px-4 font-bold">새 기록</Link>
+                  <Link href={`/notes/new`} className="inline-flex min-h-12 items-center justify-center rounded-md border border-[#3e2616]/50 px-5 font-serif font-bold tracking-wider transition hover:bg-[#3e2616]/10">새 기록</Link>
                 )}
-                <button type="button" onClick={() => setConfirming(true)} className="min-h-12 rounded-sm border border-[#a8201a] px-4 font-serif font-bold tracking-wider text-[#a8201a]">삭제</button>
+                <button type="button" onClick={() => setConfirming(true)} className="min-h-12 rounded-md border border-[#a8201a]/70 px-4 font-serif font-bold tracking-wider text-[#a8201a] transition hover:bg-[#a8201a]/10">삭제</button>
               </div>
               {confirming && (
                 <div role="alertdialog" aria-labelledby="del-title" aria-describedby="del-desc" className="mt-4 rounded border border-[#a8201a]/50 bg-white/60 p-4">

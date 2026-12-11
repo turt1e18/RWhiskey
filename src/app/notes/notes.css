@@ -229,9 +229,17 @@
 }
 
 /* 하단 페이드 마스크 - "더 있음" 시각적 힌트 */
-.fade-bottom-paper {
-  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 56px), transparent 100%);
-          mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 56px), transparent 100%);
+/* 아래에 더 읽을 내용이 있을 때만 끝을 옅게 흐린다. 스크롤할 것이 없거나 끝까지 내리면 흐림이 없다.
+   shortcut: 스크롤 연동 애니메이션이 없는 브라우저(Firefox 등)는 흐림 없이 보인다. 필요해지면 스크립트로 바꾼다. */
+@property --paper-fade { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes paper-fade { 0%, 92% { --paper-fade: 28px; } 100% { --paper-fade: 0px; } }
+@supports (animation-timeline: scroll()) {
+  .fade-bottom-paper {
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--paper-fade)), transparent);
+            mask-image: linear-gradient(to bottom, #000 calc(100% - var(--paper-fade)), transparent);
+    animation: paper-fade linear;
+    animation-timeline: scroll(self);
+  }
 }
 .fade-bottom-cork {
   -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 80px), transparent 100%);
