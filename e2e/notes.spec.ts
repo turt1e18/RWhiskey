@@ -1,5 +1,6 @@
 import { expect, type APIRequestContext } from "@playwright/test";
-import { TAG, api, removeEntries, rolePage, saveNew, testA as test, warm, re, anonContext } from "./support/ui";
+import { monthGrid, seoulToday, shiftMonth } from "../src/lib/notes/calendar";
+import { TAG, api, createEntry, removeEntries, rolePage, saveNew, testA as test, warm, re, anonContext } from "./support/ui";
 
 // 시음 노트 v2(/notes/new, /notes/entries, /notes/[id]). 사진 업로드는 범위 밖.
 // 앱은 "자유/구조화" 모드 전환이 없다: 한 폼에서 메모만 쓰거나 "향·맛·여운 나눠 적기"를 펼쳐 쓴다. 위스키는 직접 입력만 있다(검색·선택 목록 미구현).
@@ -210,5 +211,119 @@ test.describe("TN 시음 노트", () => {
     await expect(page).toHaveURL(/\/notes\/entries/);
     await expect(page.getByRole("link", { name: re(`${TAG} 구조화 기록`) })).toHaveCount(0);
     expect((await a.get(`/api/tasting-entries/${structId}`)).status()).toBe(404);
+  });
+});
+
+test.describe("CAL 테이스팅 캘린더", () => {
+  const today = seoulToday();
+  const thisMonth = today.slice(0, 7);
+  const prev = shiftMonth(thisMonth, -1);
+  const prev2 = shiftMonth(thisMonth, -2);
+  const title = (month: string) => `${Number(month.slice(0, 4))}년 ${Number(month.slice(5))}월`;
+  const cell = (day: string) => new RegExp(`^${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일, `);
+  const dayList = (page: import("@playwright/test").Page) => page.getByRole("region", { name: "고른 날의 기록" });
+
+  test("CAL-01 오늘 기록 → 달력 오늘 칸 → 그날 목록 → 상세 → 뒤로 가면 같은 달·날짜", async ({ page }) => {
+    const name = `${TAG} 달력 오늘`;
+    const entry = await createEntry(a, { whiskeyName: name, tastedOn: today, rating: 4.5 });
+    ids.push(entry.id);
+    await page.goto("/notes/entries");
+    await page.getByRole("button", { name: "달력", exact: true }).click();
+    await expect(page.getByRole("heading", { name: title(thisMonth) })).toBeVisible();
+    await expect(page.getByRole("group", { name: "기록 종류" })).toHaveCount(0);
+    const button = page.getByRole("button", { name: cell(today) });
+    await expect(button).toHaveAttribute("aria-current", "date");
+    await expect(button).toHaveAccessibleName(/기록 \d+건$/);
+    await button.click();
+    await expect(dayList(page).getByRole("link", { name: re(name) })).toContainText("4.5점");
+    await dayList(page).getByRole("link", { name: re(name) }).click();
+    await expect(page).toHaveURL(new RegExp(`/notes/${entry.id}$`));
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`view=calendar&month=${thisMonth}&day=${today}`));
+    await expect(dayList(page).getByRole("link", { name: re(name) })).toBeVisible();
+  });
+
+  test("CAL-02 지난달 1일 → 이 날짜로 기록 → 마신 날이 채워짐 → 저장 → 달력에 표시", async ({ page }) => {
+    const day = `${prev}-01`;
+    const name = `${TAG} 달력 지난달`;
+    await page.goto("/notes/entries?view=calendar");
+    await page.getByRole("button", { name: "이전 달" }).click();
+    await expect(page.getByRole("heading", { name: title(prev) })).toBeVisible();
+    await page.getByRole("button", { name: cell(day) }).click();
+    await page.getByRole("link", { name: "이 날짜로 기록" }).click();
+    await expect(page).toHaveURL(new RegExp(`/notes/new\\?date=${day}`));
+    await expect(page.getByLabel(/마신 날/)).toHaveValue(day);
+    await page.getByLabel("위스키 이름").fill(name);
+    await saveNew(page, ids);
+    await expect(page).toHaveURL(/\/notes\/\d+$/);
+    await page.goto(`/notes/entries?view=calendar&month=${prev}&day=${day}`);
+    await expect(dayList(page).getByRole("link", { name: re(name) })).toBeVisible();
+  });
+
+  test("CAL-03 잘못된 달·날짜 주소 → 이번 달, 오류 없음 / 미래 날짜 새 기록은 빈 칸", async ({ page }) => {
+    await page.goto("/notes/entries?view=calendar&month=2026-13&day=abc");
+    await expect(page.getByRole("heading", { name: title(thisMonth) })).toBeVisible();
+    await expect(page.getByRole("button", { name: "다음 달" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: cell(today) })).toBeVisible();
+    await expect(dayList(page)).toHaveCount(0);
+    await expect(page.getByRole("alert").filter({ hasText: /못했어요/ })).toHaveCount(0);
+    await page.goto("/notes/new?date=2099-01-01");
+    await expect(page.getByLabel(/마신 날/)).toHaveValue("");
+  });
+
+  test("CAL-04 달력 조회 500 → 실패 안내·다시 불러오기, 빈 달력 없음 → 해제 후 정상", async ({ page }) => {
+    let fail = true;
+    await page.route("**/api/tasting-entries/calendar**", (route) => fail ? route.fulfill({ status: 500, contentType: "application/json", body: "{}" }) : route.fallback());
+    await page.goto("/notes/entries?view=calendar");
+    await expect(page.getByRole("alert").filter({ hasText: "불러오지 못했어요" })).toBeVisible();
+    await expect(page.getByRole("button", { name: cell(today) })).toHaveCount(0);
+    fail = false;
+    await page.getByRole("button", { name: "다시 불러오기" }).click();
+    await expect(page.getByRole("button", { name: cell(today) })).toBeVisible();
+  });
+
+  test("CAL-05 달력 조회 401 → 로그인 안내, 빈 달력 없음", async ({ page }) => {
+    await page.route("**/api/tasting-entries/calendar**", (route) => route.fulfill({ status: 401, contentType: "application/json", body: "{}" }));
+    await page.goto("/notes/entries?view=calendar");
+    await expect(page.getByRole("link", { name: "새 탭에서 로그인" })).toBeVisible();
+    await expect(page.getByRole("button", { name: cell(today) })).toHaveCount(0);
+  });
+
+  test("CAL-06 달을 연달아 넘겨도 늦게 온 이전 달 응답은 버리고 제목과 기록의 달이 일치", async ({ page }) => {
+    for (const [month, name] of [[prev, `${TAG} 한 달 전`], [prev2, `${TAG} 두 달 전`]]) ids.push((await createEntry(a, { whiskeyName: name, tastedOn: `${month}-15` })).id);
+    await page.route(`**/api/tasting-entries/calendar?month=${prev2}`, async (route) => { await new Promise((r) => setTimeout(r, 2000)); await route.fallback(); });
+    await page.goto("/notes/entries?view=calendar");
+    const heading = page.getByRole("heading", { level: 2 });
+    await page.getByRole("button", { name: "이전 달" }).click();
+    await expect(heading).toHaveText(title(prev));
+    await page.getByRole("button", { name: "이전 달" }).click();
+    await expect(heading).toHaveText(title(prev2));
+    await page.getByRole("button", { name: "다음 달" }).click();
+    await expect(heading).toHaveText(title(prev));
+    await page.waitForTimeout(2500);
+    await page.getByRole("button", { name: cell(`${prev}-15`) }).click();
+    await expect(dayList(page).getByRole("link", { name: re(`${TAG} 한 달 전`) })).toBeVisible();
+    await expect(dayList(page).getByRole("link", { name: re(`${TAG} 두 달 전`) })).toHaveCount(0);
+    expect(monthGrid(prev).filter(Boolean).length).toBe(await page.getByRole("button", { name: /^\d+월 \d+일, / }).count());
+  });
+
+  test("CAL-07 날짜 없는 기록은 달력 아래에 따로, 375px에서 가로 스크롤 없고 칸 44px", async ({ page, isMobile }) => {
+    // 데스크톱 창은 스크롤바가 폭을 차지해 실제 휴대폰과 다르다.
+    test.skip(!isMobile, "휴대폰·태블릿 설정에서만 잰다");
+    const name = `${TAG} 날짜 없음`;
+    ids.push((await createEntry(a, { whiskeyName: name })).id);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto("/notes/entries?view=calendar");
+    await page.getByText(/날짜 없는 기록 \d+건/).click();
+    await expect(page.getByRole("link", { name: re(name) })).toBeVisible();
+    const box = (await page.getByRole("button", { name: cell(today) }).boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    // 스크롤 칸의 가림 효과(mask)는 상자 밖을 잘라 낸다. 가장자리 열이 그 안에 있어야 한다.
+    expect(await page.evaluate(() => {
+      const frame = document.querySelector("main .fade-bottom-paper")!.getBoundingClientRect();
+      return [...document.querySelectorAll('main button[aria-label*="일, "]')].filter((cell) => { const r = cell.getBoundingClientRect(); return r.left < frame.left - 0.5 || r.right > frame.right + 0.5; }).length;
+    })).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   });
 });

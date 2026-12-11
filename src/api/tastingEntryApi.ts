@@ -7,6 +7,8 @@ export type LoungeSort = "popular" | "latest";
 // 응답이 오지 않는 요청이 "저장 중…"에 머물지 않게 한다.
 const timeoutMs = 15_000;
 
+export type TastingCalendarItem = { id: number; whiskeyName: string; tastedOn: string | null; rating: number | null };
+
 /** 통합 시음 노트 API. 구 notesApi(/api/notes)와 별개다. */
 export const tastingEntryApi = {
   create: (body: TastingEntryRequest) => apiClient<TastingEntry>(base, { method: "POST", body: JSON.stringify(body), timeoutMs }),
@@ -14,6 +16,9 @@ export const tastingEntryApi = {
     const query = new URLSearchParams({ ...(status && { status }), ...(cursor && { cursor }) }).toString();
     return apiClient<TastingEntryPage>(query ? `${base}?${query}` : base, { method: "GET", timeoutMs });
   },
+  /** 그 달("YYYY-MM")에 마신 내 기록. null이면 마신 날이 없는 기록. */
+  calendar: (month: string | null) =>
+    apiClient<{ items: TastingCalendarItem[] }>(month ? `${base}/calendar?${new URLSearchParams({ month })}` : `${base}/calendar`, { method: "GET", timeoutMs }),
   /** 이 추천(출처)으로 내가 이미 쓴 노트. 없으면 404(ApiResponseError). */
   bySource: (kind: string, ref: string) => apiClient<TastingEntry>(`${base}/by-source?${new URLSearchParams({ kind, ref })}`, { method: "GET", timeoutMs }),
   get: (id: number) => apiClient<TastingEntry>(`${base}/${id}`, { method: "GET", timeoutMs }),

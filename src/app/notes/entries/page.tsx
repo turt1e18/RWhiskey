@@ -6,11 +6,13 @@ import { Suspense, useEffect, useRef, type MouseEvent } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ApiResponseError } from "@/api/apiClient";
 import { tastingEntryApi } from "@/api/tastingEntryApi";
+import { parseDay, parseMonth, seoulToday } from "@/lib/notes/calendar";
 import { dotDate, type EntryStatus } from "@/lib/notes/entryDraft";
 import { markDeparture } from "@/lib/notes/listSnapshot";
 import { EntryProblem } from "../_components/entryActions";
 import { EntriesLeaf } from "../_components/EntryLeaf";
 import { LoginNeeded, NoteShell, useNoteUser } from "../_components/NoteShell";
+import { TastingCalendar } from "../_components/TastingCalendar";
 import { usePagedList } from "../_components/usePagedList";
 
 const TABS: { key: EntryStatus | null; label: string }[] = [{ key: null, label: "전체" }, { key: "TASTED", label: "마신 기록" }, { key: "WISH", label: "마실 목록" }];
@@ -24,9 +26,18 @@ function Entries() {
   const router = useRouter();
   const pathname = usePathname();
   // 탭은 주소(?tab=)에 둔다. 상세에서 뒤로 돌아와도 같은 탭이 열린다.
-  const param = useSearchParams().get("tab");
+  const params = useSearchParams();
+  const param = params.get("tab");
   const tab: EntryStatus | null = param === "TASTED" || param === "WISH" ? param : null;
   const setTab = (next: EntryStatus | null) => router.replace(next ? `${pathname}?tab=${next}` : pathname, { scroll: false });
+  // 달력도 같은 이유로 보기·달·날짜를 주소에 둔다.
+  const calendar = params.get("view") === "calendar";
+  const today = seoulToday();
+  const month = parseMonth(params.get("month"), today);
+  const picked = parseDay(params.get("day"), month);
+  const day = picked && picked <= today ? picked : null;
+  const showCalendar = (nextMonth: string, nextDay: string | null) =>
+    router.replace(`${pathname}?${new URLSearchParams({ view: "calendar", month: nextMonth, ...(nextDay && { day: nextDay }) })}`, { scroll: false });
   const snapshotKey = uid === null ? null : `entries:${uid}:${tab ?? "ALL"}`;
   const list = usePagedList(ready && uid !== null, tab ?? "ALL", (cursor) => tastingEntryApi.mine(tab, cursor), snapshotKey);
   const scroller = useRef<HTMLDivElement>(null);
@@ -56,6 +67,14 @@ function Entries() {
       {!ready ? <p role="status" className="mt-6 text-sm">불러오는 중…</p> : uid === null ? <LoginNeeded /> : (
         <>
           <Link href="/notes/new" className="mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-sm bg-[#3e2616] font-serif tracking-wider text-[#fdfbf7] shadow-md hover:bg-[#3e2616]/90">+ 새 기록 남기기</Link>
+          <div role="group" aria-label="보기 방식" className="mt-5 grid grid-cols-2 overflow-hidden rounded-sm border border-[#3e2616]">
+            {([["목록", false], ["달력", true]] as const).map(([label, isCalendar]) => (
+              <button key={label} type="button" aria-pressed={calendar === isCalendar}
+                onClick={() => { if (calendar !== isCalendar) router.replace(isCalendar ? `${pathname}?view=calendar` : pathname, { scroll: false }); }}
+                className={`min-h-11 font-serif text-sm tracking-wider ${calendar === isCalendar ? "bg-[#3e2616] text-[#fdfbf7]" : "bg-white/40 hover:bg-[#3e240c]/10"}`}>{label}</button>
+            ))}
+          </div>
+          {calendar ? <TastingCalendar uid={uid} month={month} day={day} today={today} onChange={showCalendar} /> : (<>
           <div role="group" aria-label="기록 종류" className="mt-5 flex flex-wrap gap-2">
             {TABS.map(({ key, label }) => (
               <button key={label} type="button" aria-pressed={tab === key} onClick={() => setTab(key)}
@@ -97,6 +116,7 @@ function Entries() {
             <p className="mt-6 font-serif text-sm italic leading-6 text-[#3e2616]/80">{tab === "WISH" ? "마실 목록이 비어 있어요." : "아직 남긴 기록이 없어요. 오늘 마신 한 잔부터 적어 보세요."}</p>
           )}
           {list.next && !list.busy && <button type="button" onClick={() => void list.loadMore()} className="mt-4 min-h-12 w-full rounded-sm border border-[#3e2616] font-serif tracking-wider hover:bg-[#3e240c]/10">더 보기</button>}
+          </>)}
         </>
       )}
     </NoteShell>

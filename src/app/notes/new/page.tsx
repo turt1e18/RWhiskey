@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { photoErrorParts, tastingEntryApi } from "@/api/tastingEntryApi";
+import { parseNewDate, seoulToday } from "@/lib/notes/calendar";
 import { emptyDraft, parseSource, type EntryDraft, type TastingEntry } from "@/lib/notes/entryDraft";
 import { LoginNeeded, NoteShell, useNoteUser } from "../_components/NoteShell";
 import { EntryLeaf } from "../_components/EntryLeaf";
@@ -17,10 +18,13 @@ function NewNote() {
   const { uid, ready } = useNoteUser();
   const params = useSearchParams();
   const source = useMemo(() => parseSource(params.get("source")), [params]);
-  // 초안 키: 추천마다 따로 보관한다.
-  const scope = source ? `new:${source.kind}:${source.ref}` : "new";
+  // 달력에서 고른 날짜. 추천에서 온 기록이면 무시한다.
+  const date = source ? "" : parseNewDate(params.get("date"), seoulToday());
+  const back = date ? `/notes/entries?view=calendar&month=${date.slice(0, 7)}&day=${date}` : "/notes/entries";
+  // 초안 키: 추천마다, 고른 날짜마다 따로 보관한다(안 나누면 예전 초안이 날짜를 덮는다).
+  const scope = source ? `new:${source.kind}:${source.ref}` : date ? `new:date:${date}` : "new";
   const [clientKey] = useState(() => crypto.randomUUID());
-  const initial = useMemo(() => emptyDraft(clientKey), [clientKey]);
+  const initial = useMemo(() => ({ ...emptyDraft(clientKey), tastedOn: date }), [clientKey, date]);
   const [preview, setPreview] = useState<EntryDraft>(initial);
   // 추천 하나에는 기록을 한 번만 쓴다. 이미 쓴 기록이 있으면 새 양식 대신 그 기록으로 간다.
   const [checking, setChecking] = useState(Boolean(source));
@@ -56,13 +60,13 @@ function NewNote() {
   }, [ready, uid, source, router]);
 
   return (
-    <NoteShell title={source ? "마신 뒤 남기는 기록" : "새 시음 기록"} back={{ href: "/notes/entries", label: "← 시음 기록" }} leftPaper left={<EntryLeaf paper draft={source && !preview.whiskeyName ? { ...preview, whiskeyName: "추천받은 위스키" } : preview} extra={source?.kind === "AI_OPERATION" ? <RecommendationNote paper operationId={source.ref} /> : undefined}
+    <NoteShell title={source ? "마신 뒤 남기는 기록" : "새 시음 기록"} back={{ href: back, label: "← 시음 기록" }} leftPaper left={<EntryLeaf paper draft={source && !preview.whiskeyName ? { ...preview, whiskeyName: "추천받은 위스키" } : preview} extra={source?.kind === "AI_OPERATION" ? <RecommendationNote paper operationId={source.ref} /> : undefined}
         photo={NOTE_PHOTO_ENABLED && uid !== null && !checking && !uploading ? <PhotoManager entryId={null} name={preview.whiskeyName.trim() || "새 기록"} pending={pending} onPending={setPending} /> : undefined} />}>
       {!ready ? <p role="status" className="mt-6 text-sm">불러오는 중…</p> : uid === null ? <LoginNeeded /> : checking ? <Spinner label="이미 쓴 기록이 있는지 보고 있어요" /> : uploading ? <Spinner label={uploading} /> : (
         <>
           {source && <p className="mt-3 text-sm leading-6 text-[#3e2616]/80">추천받은 위스키의 이름은 자동으로 채워져요.</p>}
           <NoteForm uid={uid} scope={scope} initial={initial} nameLocked={Boolean(source)} source={source} onPreview={setPreview}
-            onSaved={(entry) => { if (pendingRef.current.length) void afterSave(entry); else router.replace(`/notes/${entry.id}`); }} onCancel={() => router.push("/notes/entries")} />
+            onSaved={(entry) => { if (pendingRef.current.length) void afterSave(entry); else router.replace(`/notes/${entry.id}`); }} onCancel={() => router.push(back)} />
         </>
       )}
     </NoteShell>
