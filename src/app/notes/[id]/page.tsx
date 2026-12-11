@@ -115,14 +115,17 @@ export default function NoteDetailPage() {
               {entry.hidden && <p role="status" className="mt-3 rounded border border-[#4a3728]/40 p-3 text-sm leading-6">다른 회원의 신고를 운영진이 확인해 라운지에서 숨겼어요. 이 기록은 나에게는 그대로 남아요. 내용을 고쳐도 자동으로 다시 공개되지는 않아요.</p>}
               <dl>
                 <Row name="마신 날" value={entry.tastedOn ? dotDate(entry.tastedOn) : null} />
+                <Row name="마신 곳" value={entry.place ? `${entry.place}${entry.placePublic && entry.visibility === "PUBLIC" ? " (라운지에도 보임)" : ""}` : null} />
+                <Row name="베이스" value={entry.details?.base ?? null} />
                 <Row name="마신 방법" value={entry.serving ? SERVING_LABELS[entry.serving] : null} />
                 <Row name="메모" value={entry.memo} />
+                <Row name="외관" value={entry.details?.appearance ?? null} />
                 <Row name="향" value={entry.nose} />
                 <Row name="맛" value={entry.palate} />
                 <Row name="여운" value={entry.finish} />
                 <Row name="내 취향 점수" value={entry.rating !== null ? `${entry.rating.toFixed(1)} / 5.0` : null} />
               </dl>
-              {!entry.memo && !entry.nose && !entry.palate && !entry.finish && entry.rating === null && (
+              {!entry.memo && !entry.details?.appearance && !entry.nose && !entry.palate && !entry.finish && entry.rating === null && (
                 <p className="mt-6 text-sm text-[#3e2616]/70">아직 적은 내용이 없어요. 수정에서 느낌을 남겨 보세요.</p>
               )}
               <div className="mt-8 flex flex-wrap items-center gap-2 border-t border-[#3e2616]/15 pt-5">

@@ -5,6 +5,9 @@
 
 "use client";
 import { use, useMemo } from "react";
+import Link from "next/link";
+import { NOTES_V2 } from "@/lib/notes/flag";
+import { sourceNoteHref } from "@/lib/notes/entryDraft";
 import RecommendationSearchImage from "@/components/recommendations/RecommendationSearchImage";
 import CocktailFeedbackPanel from "./CocktailFeedbackPanel";
 import { MethodStepText } from "@/components/wiki/WikiTermLink";
@@ -201,6 +204,11 @@ export default function AfterScreen(props: AfterScreenProps) {
             <span className="text-xs tracking-widest font-bold text-stone-600 uppercase italic">R-Whiskey Selection</span>
           </div>
         </article>
+        {NOTES_V2 && resultData?.oid ? (
+          <Link href={sourceNoteHref({ kind: "COCKTAIL_ORDER", ref: String(resultData.oid) })} className="mt-6 flex min-h-12 w-full max-w-md items-center justify-center rounded bg-[#e5d5b7] px-3 text-sm font-bold text-stone-900 transition-colors hover:bg-[#f0e4cb]">
+            마신 뒤 기록 남기기
+          </Link>
+        ) : null}
         {onAnother && resultData?.cocktailId != null && (
           <div className="mt-6 flex w-full max-w-md flex-col items-center gap-2 px-2 text-xs text-stone-300">
             <button type="button" onClick={onAnother} className="min-h-11 w-full rounded border border-[#e5d5b7]/60 px-3 text-sm font-bold text-[#e5d5b7] transition-colors hover:bg-[#e5d5b7]/10">

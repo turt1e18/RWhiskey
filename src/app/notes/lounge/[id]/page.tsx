@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { ApiResponseError } from "@/api/apiClient";
 import { describeEntryError, tastingEntryApi } from "@/api/tastingEntryApi";
-import { SERVING_LABELS, dotDate, entryFailure, type SaveFailure, type TastingEntry } from "@/lib/notes/entryDraft";
+import { dotDate, publicFacts, entryFailure, type SaveFailure, type TastingEntry } from "@/lib/notes/entryDraft";
 import { EntryProblem, LikeButton, ReportControl, ReportPanel, useEntryActions, useEntryLike } from "../../_components/entryActions";
 import { BackPill, FOCUS, LoginNeeded, NoteNav, useNoteUser } from "../../_components/NoteShell";
 import { ReadOnlyStars } from "../../_components/ScrapbookView";
@@ -28,18 +28,19 @@ function Field({ label, text }: { label: string; text: string | null }) {
 function Detail({ entry, onExpired }: { entry: TastingEntry; onExpired: () => void }) {
   const actions = useEntryActions(entry);
   const like = useEntryLike(entry);
-  const empty = !entry.nose && !entry.palate && !entry.finish && !entry.memo;
+  const empty = !entry.details?.appearance && !entry.nose && !entry.palate && !entry.finish && !entry.memo;
   const failure = like.failure ?? actions.failure;
   return (
     <article className="note-paper font-kyobo mx-auto w-full max-w-2xl p-6 text-[#1a1a1a] md:p-10">
       <header className="mb-5 border-b border-dotted border-[#3e2616]/40 pb-4">
         <h1 className="font-kyobo text-2xl font-bold leading-tight md:text-3xl">{entry.whiskeyName}</h1>
         <p className="font-pretendard-nums mt-2 text-sm text-[#3e2616]/80">
-          {entry.mine && "내가 쓴 글 · "}{entry.publishedAt ? `${dotDate(entry.publishedAt)} 공개` : entry.mine && "나만 보기"}{entry.tastedOn && ` · ${dotDate(entry.tastedOn)} 마심`}{entry.serving && ` · ${SERVING_LABELS[entry.serving]}`}
+          {entry.mine && "내가 쓴 글 · "}{entry.publishedAt ? `${dotDate(entry.publishedAt)} 공개` : entry.mine && "나만 보기"}{entry.tastedOn && ` · ${dotDate(entry.tastedOn)} 마심`}{publicFacts(entry).map((fact) => ` · ${fact}`)}
         </p>
       </header>
       {NOTE_PHOTO_ENABLED && <div className="mb-5"><PhotoGallery photos={parsePhotos(entry.photos)} name={entry.whiskeyName} onExpired={onExpired} /></div>}
       <div className="space-y-5">
+        <Field label="외관" text={entry.details?.appearance ?? null} />
         <Field label="향 (Nose)" text={entry.nose} />
         <Field label="맛 (Palate)" text={entry.palate} />
         <Field label="여운 (Finish)" text={entry.finish} />

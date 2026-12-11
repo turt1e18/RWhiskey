@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Wine } from "lucide-react";
 import { describeEntryError, tastingEntryApi } from "@/api/tastingEntryApi";
-import { SERVING_LABELS, dotDate, type SaveFailure, type TastingLikeItem } from "@/lib/notes/entryDraft";
+import { dotDate, publicFacts, type SaveFailure, type TastingLikeItem } from "@/lib/notes/entryDraft";
 import { EntryProblem, LikeButton, ReportControl, ReportPanel, useEntryActions, useEntryLike } from "../_components/entryActions";
 import { BackPill, FOCUS, LoginNeeded, NoteNav, useNoteUser } from "../_components/NoteShell";
 import { ReadOnlyStars } from "../_components/ScrapbookView";
@@ -33,15 +33,16 @@ function Detail({ item, onUnliked }: { item: TastingLikeItem; onUnliked: () => v
         <p className="text-xs uppercase tracking-[0.3em] text-[#3e2616]/75">Liked Note</p>
         <h2 className="mt-2 font-serif text-3xl leading-tight md:text-4xl">{entry.whiskeyName}</h2>
         <p className="font-pretendard-nums mt-2 text-sm text-[#3e2616]/80">
-          {entry.publishedAt && `${dotDate(entry.publishedAt)} 공개`}{entry.tastedOn && ` · ${dotDate(entry.tastedOn)} 마심`}{entry.serving && ` · ${SERVING_LABELS[entry.serving]}`}
+          {entry.publishedAt && `${dotDate(entry.publishedAt)} 공개`}{entry.tastedOn && ` · ${dotDate(entry.tastedOn)} 마심`}{publicFacts(entry).map((fact) => ` · ${fact}`)}
         </p>
       </header>
       <div className="flex-1 space-y-5">
+        <Field label="외관" text={entry.details?.appearance ?? null} />
         <Field label="향 (Nose)" text={entry.nose} />
         <Field label="맛 (Palate)" text={entry.palate} />
         <Field label="여운 (Finish)" text={entry.finish} />
         <Field label="시음 메모" text={entry.memo} />
-        {!entry.nose && !entry.palate && !entry.finish && !entry.memo && <p className="font-serif italic text-[#3e2616]/75">적힌 내용이 없어요.</p>}
+        {!entry.details?.appearance && !entry.nose && !entry.palate && !entry.finish && !entry.memo && <p className="font-serif italic text-[#3e2616]/75">적힌 내용이 없어요.</p>}
         {entry.rating !== null && (
           <div className="border-t border-dotted border-[#3e2616]/30 pt-3">
             <p className="mb-2 text-sm font-bold text-[#3e2616]/80">글쓴이 취향 점수</p>

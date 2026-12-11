@@ -98,7 +98,7 @@ function Entries() {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-serif text-lg leading-tight">{entry.whiskeyName}</span>
                     <span className="block text-xs text-[#3e2616]/70">
-                      {entry.source && "추천에서 · "}{dotDate(entry.tastedOn ?? entry.createdAt)}{entry.rating !== null && ` · ${entry.rating.toFixed(1)}점`}
+                      {entry.beverageType === "COCKTAIL" && "칵테일 · "}{entry.source && "추천에서 · "}{dotDate(entry.tastedOn ?? entry.createdAt)}{entry.rating !== null && ` · ${entry.rating.toFixed(1)}점`}
                     </span>
                   </span>
                   {entry.hidden

@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, GlassWater, Martini } from "lucide-react";
 import { useEffect, useState } from "react";
 import { describeEntryError, tastingEntryApi, type TastingCalendarItem } from "@/api/tastingEntryApi";
 import { monthGrid, shiftMonth } from "@/lib/notes/calendar";
-import type { SaveFailure } from "@/lib/notes/entryDraft";
+import { BEVERAGE_LABELS, type Beverage, type SaveFailure } from "@/lib/notes/entryDraft";
 import { EntryProblem } from "./entryActions";
 
 interface Props {
@@ -19,6 +19,8 @@ interface Props {
 }
 
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
+// 색만으로 구분하지 않도록 모양이 다른 아이콘을 쓴다(아래 범례와 함께).
+const ICONS = { WHISKY: GlassWater, COCKTAIL: Martini };
 const monthDay = (day: string) => `${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일`;
 const arrow = "inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm border border-[#3e2616]/40 hover:bg-[#3e240c]/10 disabled:opacity-30";
 
@@ -43,6 +45,7 @@ function Rows({ items }: { items: TastingCalendarItem[] }) {
         <li key={item.id} className="border-b border-dotted border-[#3e2616]/30">
           <Link href={`/notes/${item.id}`} className="flex min-h-12 items-center gap-3 px-1 py-2 hover:bg-[#3e240c]/10">
             <span className="min-w-0 flex-1 truncate font-serif text-lg">{item.whiskeyName}</span>
+            {item.beverageType === "COCKTAIL" && <span className="shrink-0 rounded-sm border border-[#3e2616]/50 px-1.5 text-xs">{BEVERAGE_LABELS.COCKTAIL}</span>}
             {item.rating !== null && <span className="shrink-0 text-xs text-[#3e2616]/70">{item.rating.toFixed(1)}점</span>}
             <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-[#3e2616]/60" />
           </Link>
@@ -77,24 +80,34 @@ export function TastingCalendar({ uid, month, day, today, onChange }: Props) {
       ) : !items ? <p role="status" className="mt-4 text-sm">불러오는 중…</p> : (
         <>
           {/* 좁은 화면은 스크롤 칸의 안쪽 여백(px-1)까지만 빌린다. 더 넓히면 가림 효과에 잘린다. */}
-          <div className="-mx-1 mt-3 grid grid-cols-7 text-center md:mx-0">
+          <div className="-mx-1 mt-3 grid grid-cols-7 text-center lg:mx-0">
             {WEEKDAYS.map((name) => <span key={name} aria-hidden className="pb-1 text-xs text-[#3e2616]/70">{name}</span>)}
             {monthGrid(month).map((date, index) => {
               // 칸마다 오른쪽·아래 선만 긋고 첫 줄·첫 열에 위·왼쪽 선을 더해, 겹치지 않는 1px 표 모양을 만든다.
               const edge = `border-b border-r border-[#3e2616]/50 ${index < 7 ? "border-t" : ""} ${index % 7 === 0 ? "border-l" : ""}`;
               if (!date) return <span key={`blank-${index}`} className={edge} />;
-              const count = on(date).length;
+              const entries = on(date);
+              const count = entries.length;
+              const types = (Object.keys(ICONS) as Beverage[]).map((type) => ({ type, n: entries.filter((item) => (item.beverageType ?? "WHISKY") === type).length })).filter((t) => t.n > 0);
               const selected = date === day;
               return (
                 <button key={date} type="button" disabled={date > today} aria-pressed={selected} aria-current={date === today ? "date" : undefined}
-                  aria-label={`${monthDay(date)}, ${count ? `기록 ${count}건` : "기록 없음"}`} onClick={() => onChange(month, date)}
+                  aria-label={`${monthDay(date)}, ${count ? types.map((t) => `${BEVERAGE_LABELS[t.type]} ${t.n}건`).join(", ") : "기록 없음"}`} onClick={() => onChange(month, date)}
                   className={`flex min-h-12 flex-col items-center justify-start pt-1 font-serif text-sm disabled:text-[#3e2616]/45 ${edge} ${selected ? "bg-[#3e2616] text-[#fdfbf7]" : "bg-white/50 enabled:hover:bg-[#3e240c]/10"}`}>
                   <span className={date === today ? "font-bold underline underline-offset-4" : ""}>{Number(date.slice(8))}</span>
+                  {count > 0 && (
+                    <span aria-hidden className="mt-0.5 flex gap-0.5">
+                      {types.map(({ type }) => { const Icon = ICONS[type]; return <Icon key={type} className="h-3 w-3" />; })}
+                    </span>
+                  )}
                   {count > 0 && <span className={`mt-0.5 text-xs font-bold ${selected ? "text-[#f0d79a]" : "text-[#a8201a]"}`}>{count}건</span>}
                 </button>
               );
             })}
           </div>
+          <p className="mt-2 flex gap-4 text-xs text-[#3e2616]/70">
+            {(Object.keys(ICONS) as Beverage[]).map((type) => { const Icon = ICONS[type]; return <span key={type} className="flex items-center gap-1"><Icon aria-hidden className="h-3 w-3" />{BEVERAGE_LABELS[type]}</span>; })}
+          </p>
 
           {day && (
             <section aria-label="고른 날의 기록" className="mt-5">

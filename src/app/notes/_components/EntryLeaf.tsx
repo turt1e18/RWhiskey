@@ -2,9 +2,9 @@
 
 import { Star } from "lucide-react";
 import type { ReactNode } from "react";
-import { SERVING_LABELS, dotDate, type EntryDraft, type TastingEntry } from "@/lib/notes/entryDraft";
+import { BEVERAGE_LABELS, SERVING_LABELS, dotDate, type EntryDraft, type TastingEntry } from "@/lib/notes/entryDraft";
 
-type Leaf = Pick<EntryDraft, "whiskeyName" | "rating" | "tastedOn" | "serving" | "status">;
+type Leaf = Pick<EntryDraft, "whiskeyName" | "rating" | "tastedOn" | "serving" | "status" | "beverageType" | "base">;
 
 /** 0.5점 단위 별 표시. 채움 비율만큼 금색 별을 덮어 반쪽 별을 만든다. */
 function GoldStars({ value, size, paper = false }: { value: number | null; size: number; paper?: boolean }) {
@@ -33,19 +33,20 @@ function GoldStars({ value, size, paper = false }: { value: number | null; size:
  * photo: 사진 칸(사진 기능이 켜졌을 때만 넘긴다). 없으면 칸을 그리지 않는다.
  */
 export function EntryLeaf({ draft, paper = false, extra, photo }: { draft: Leaf; paper?: boolean; extra?: ReactNode; photo?: ReactNode }) {
-  const { whiskeyName, rating, tastedOn, serving, status } = draft;
-  const meta = [tastedOn ? dotDate(tastedOn) : null, serving ? SERVING_LABELS[serving] : null].filter(Boolean).join(" · ");
+  const { whiskeyName, rating, tastedOn, serving, status, beverageType, base } = draft;
+  const cocktail = beverageType === "COCKTAIL";
+  const meta = [tastedOn ? dotDate(tastedOn) : null, cocktail ? base.trim() : serving ? SERVING_LABELS[serving] : null].filter(Boolean).join(" · ");
   // paper: 오른쪽과 같은 종이 위에 놓일 때(상세 화면). 아니면 가죽 위.
   const tone = paper
     ? { text: "text-[#3e2616]", eyebrow: "text-[#3e2616]/70", dim: "text-[#3e2616]/65", sub: "text-[#3e2616]/75" }
     : { text: "text-[#fdfbf7]/90", eyebrow: "text-[#fdfbf7]/70", dim: "text-[#fdfbf7]/50", sub: "text-[#fdfbf7]/75" };
   return (
     <div className={`flex h-full flex-col ${tone.text}`}>
-      <p className={`text-xs uppercase tracking-[0.4em] ${tone.eyebrow}`}>{status === "WISH" ? "To Taste" : "Tasting Note"}</p>
+      <p className={`text-xs uppercase tracking-[0.4em] ${tone.eyebrow}`}>{status === "WISH" ? "To Taste" : cocktail ? "Cocktail Note" : "Tasting Note"}</p>
       {photo}
       <div className="mt-4 md:mt-6">
         <p className={`break-keep [overflow-wrap:anywhere] font-serif text-xl leading-snug md:text-2xl ${whiskeyName.trim() ? "" : tone.dim}`}>
-          {whiskeyName.trim() || "위스키 이름"}
+          {whiskeyName.trim() || `${BEVERAGE_LABELS[beverageType]} 이름`}
         </p>
         {meta && <p className={`mt-1 text-xs ${tone.sub}`}>{meta}</p>}
         <div className="mt-3 flex items-center gap-3">
