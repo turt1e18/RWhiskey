@@ -238,8 +238,9 @@ export const publicFacts = (entry: TastingEntry) => [
   entry.placePublic ? entry.place : null,
 ].filter((fact): fact is string => Boolean(fact));
 
-/** "2026-11-17" → "2026.11.17" */
-export const dotDate = (iso: string) => iso.slice(0, 10).replace(/-/g, ".");
+/** "2026-11-17" → "2026.11.17". 시각(UTC)이 오면 한국 날짜로 바꾼다. */
+export const dotDate = (iso: string) =>
+  (iso.includes("T") ? new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(new Date(iso)) : iso).replace(/-/g, ".");
 
 const SOURCE_KINDS = ["LEGACY_ORDER", "VERIFIED_RECORD", "AI_OPERATION", "COCKTAIL_ORDER"] as const;
 
