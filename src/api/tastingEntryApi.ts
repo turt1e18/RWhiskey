@@ -12,8 +12,8 @@ export type TastingCalendarItem = { id: number; whiskeyName: string; tastedOn: s
 /** 통합 시음 노트 API. 구 notesApi(/api/notes)와 별개다. */
 export const tastingEntryApi = {
   create: (body: TastingEntryRequest) => apiClient<TastingEntry>(base, { method: "POST", body: JSON.stringify(body), timeoutMs }),
-  mine: (status: EntryStatus | null, cursor: string | null) => {
-    const query = new URLSearchParams({ ...(status && { status }), ...(cursor && { cursor }) }).toString();
+  mine: (status: EntryStatus | null, cursor: string | null, type: Beverage | null = null) => {
+    const query = new URLSearchParams({ ...(status && { status }), ...(type && { type }), ...(cursor && { cursor }) }).toString();
     return apiClient<TastingEntryPage>(query ? `${base}?${query}` : base, { method: "GET", timeoutMs });
   },
   /** 그 달("YYYY-MM")에 마신 내 기록. null이면 마신 날이 없는 기록. */

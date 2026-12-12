@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { REPORT_REASONS, clearDraft, draftFromEntry, parseSource, sourceNoteHref, draftKey, draftProblem, emptyDraft, publicFacts, entryFailure, loadDraft, sameDraft, saveDraft, toRequest, type TastingEntry } from './entryDraft';
+import { REPORT_REASONS, clearDraft, draftFromEntry, parseSource, sourceNoteHref, draftKey, draftProblem, emptyDraft, pairingText, publicFacts, entryFailure, loadDraft, sameDraft, saveDraft, toRequest, type TastingEntry } from './entryDraft';
 
 const memory = () => { const data = new Map<string, string>(); return {
   getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => void data.set(key, value), removeItem: (key: string) => void data.delete(key), data }; };
@@ -130,4 +130,17 @@ test('칵테일 추천 주소를 알아보고, 남이 보는 줄에는 공개한
   const entry = { beverageType: 'COCKTAIL', details: { appearance: null, base: '럼' }, serving: null, place: '집', placePublic: false } as unknown as TastingEntry;
   assert.deepEqual(publicFacts(entry), ['칵테일', '럼']);
   assert.deepEqual(publicFacts({ ...entry, placePublic: true }), ['칵테일', '럼', '집']);
+});
+
+test('함께 먹은 음식은 두 주종 모두 싣고, 없음이면 음식 이름을 버린다', () => {
+  const draft = { ...emptyDraft('k', '발베니'), paired: true, food: ' 다크 초콜릿 ' };
+  assert.deepEqual(toRequest(draft).details, { appearance: null, base: null, paired: true, food: '다크 초콜릿' });
+  assert.deepEqual(toRequest({ ...draft, paired: false }).details, { appearance: null, base: null, paired: false, food: null });
+  assert.equal(toRequest({ ...draft, paired: null }).details, null);
+  assert.equal(toRequest({ ...draft, status: 'WISH' }).details, null);
+  assert.equal(pairingText({ appearance: null, base: null, paired: true, food: '치즈' }), '치즈');
+  assert.equal(pairingText({ appearance: null, base: null, paired: true }), '있음');
+  assert.equal(pairingText({ appearance: null, base: null, paired: false }), '없음');
+  assert.equal(pairingText(null), null);
+  assert.match(draftProblem({ ...draft, food: '가'.repeat(101) }, false, '2026-12-12')!, /100자/);
 });

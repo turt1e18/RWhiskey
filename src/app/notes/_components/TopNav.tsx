@@ -12,8 +12,8 @@ const tabs: { key: "notes" | "lounge"; label: string }[] = [
 
 export const TopNav = ({ view, onChange }: TopNavProps) => {
   return (
-    <nav className="fixed top-6 right-6 z-50">
-      <div className="flex items-center gap-1 rounded-full border border-[#c9a14a]/40 bg-[#3e240c]/80 px-2 py-1.5 backdrop-blur-sm shadow-[0_8px_30px_rgba(0,0,0,0.5)]">
+    <nav className="fixed top-6 right-3 z-50 sm:right-6">
+      <div className="flex items-center gap-1 rounded-sm border border-[#c9a14a]/40 bg-[#3e240c]/80 px-2 py-1.5 backdrop-blur-sm shadow-[0_8px_30px_rgba(0,0,0,0.5)]">
         {tabs.map((t) => {
           const active = view === t.key;
           return (
@@ -25,7 +25,7 @@ export const TopNav = ({ view, onChange }: TopNavProps) => {
               {active && (
                 <motion.span
                   layoutId="nav-pill"
-                  className="absolute inset-0 rounded-full bg-[#c9a14a]"
+                  className="absolute inset-0 rounded-sm bg-[#c9a14a]"
                   transition={{ type: "spring", stiffness: 400, damping: 32 }}
                 />
               )}

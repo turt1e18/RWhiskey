@@ -8,8 +8,10 @@ import { ApiResponseError } from "@/api/apiClient";
 import type { WhiskeyTastingNoteRequest, WhiskeyTastingNoteResponse } from "@/type/ApiInterface";
 import { PaperSelect } from "@/components/recommendations/PaperControls";
 import WhiskeyBottleImage from "@/components/recommendations/WhiskeyBottleImage";
+import { useBack } from "../../_components/useBack";
 const empty: WhiskeyTastingNoteRequest = { nose: "", palate: "", finish: "", memo: "", tastedOn: null, rating: null, sentiment: null };
 export default function VerifiedTastingNotePage() {
+  const { back, hasHistory } = useBack("/notes");
   const params = useParams<{ recommendationId: string }>();
   const id = Number(params.recommendationId);
   const [data, setData] = useState<WhiskeyTastingNoteResponse | null>(null);
@@ -48,7 +50,7 @@ export default function VerifiedTastingNotePage() {
   const bottle = data?.recommendation.selected;
   const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
   return <main className="min-h-screen bg-[#1a120d] px-6 py-8 text-stone-100">
-    <div className="mx-auto max-w-xl"><Link href="/notes" className="text-sm text-stone-400 underline">내 시음 노트로</Link>
+    <div className="mx-auto max-w-xl"><Link href="/notes" onClick={(event) => { event.preventDefault(); back(); }} className="text-sm text-stone-400 underline">{hasHistory ? "← 뒤로" : "← 테이스팅 노트"}</Link>
       <h1 className="mt-6 font-serif text-3xl">마신 뒤의 한 잔 기록</h1>
       <p className="mt-3 text-sm leading-6 text-stone-400">추천을 보고 든 첫인상과 실제 마신 느낌은 따로 기록해요.<br />시음한 뒤 원하는 항목만 남겨주세요.</p>
       {loading && <p role="status" className="mt-6">기록을 불러오는 중…</p>}

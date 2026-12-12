@@ -32,7 +32,7 @@ const today = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" })
 const input = "mt-2 min-h-11 w-full rounded border border-[#3e2616]/60 bg-white/50 px-3 py-2 text-base text-[#3e2616] placeholder:text-[#3e2616]/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3e2616]";
 const label = "block text-sm font-bold";
 const optional = <span className="ml-1 font-normal text-[#3e2616]/70">선택</span>;
-const pill = (on: boolean) => `min-h-11 rounded-full border px-4 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3e2616] ${on ? "border-[#3e2616] bg-[#3e2616] font-bold text-[#fdfbf7]" : "border-[#3e2616]/60 bg-white/40"}`;
+const pill = (on: boolean) => `min-h-11 rounded-sm border px-4 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3e2616] ${on ? "border-[#3e2616] bg-[#3e2616] font-bold text-[#fdfbf7]" : "border-[#3e2616]/60 bg-white/40"}`;
 const check = "h-5 w-5 rounded shrink-0 appearance-none border-2 border-[#3e2616] bg-white checked:bg-[#3e2616] checked:shadow-[inset_0_0_0_3px_#efe2c9] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3e2616]";
 /** 나눠 적는 칸. 외관은 칵테일에만 있다. */
 const PARTS = {
@@ -219,6 +219,22 @@ export function NoteForm({ uid, scope, initial, entryId, nameLocked = false, sou
           </>
         )}
 
+        {!wish && (
+          <div role="group" aria-labelledby="note-pairing">
+            <p id="note-pairing" className={label}>함께 먹은 음식{optional}</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {([[true, "있음"], [false, "없음"]] as const).map(([value, name]) => {
+                const on = draft.paired === value;
+                return <button key={name} type="button" aria-pressed={on} onClick={() => set("paired", on ? null : value)} className={pill(on)}>{name}</button>;
+              })}
+            </div>
+            {draft.paired && (
+              <input id="note-food" aria-label="함께 먹은 음식 이름" value={draft.food} onChange={(event) => set("food", event.target.value)} maxLength={LIMITS.food}
+                autoComplete="off" placeholder="예: 다크 초콜릿, 치즈, 견과류" className={input} />
+            )}
+          </div>
+        )}
+
         <div>
           <label htmlFor="note-memo" className={label}>{wish ? "메모" : "한 잔의 메모"}{optional}</label>
           <textarea id="note-memo" value={draft.memo} onChange={(event) => set("memo", event.target.value)} maxLength={LIMITS.memo} rows={5}
@@ -268,7 +284,7 @@ export function NoteForm({ uid, scope, initial, entryId, nameLocked = false, sou
               <p id="note-public-hint" className="mt-1 text-xs leading-5 text-[#3e2616]/70">
                 {draft.visibility === "PUBLIC"
                   ? `공개 전에 메모${NOTE_PHOTO_ENABLED ? "와 사진" : ""}을 한 번 더 확인해 주세요. 함께 마신 사람, 연락처${NOTE_PHOTO_ENABLED ? ", 사진 속 얼굴·영수증" : ""}처럼 나를 알아볼 수 있는 내용은 지워 주세요. 언제든 수정에서 비공개로 바꿀 수 있고, 다시 공개하면 공개한 날짜가 새로 정해져요.`
-                  : `공개하면 ${drink} 이름, 마신 날, ${cocktail ? "베이스, 외관" : "마시는 방법"}, 메모, 향·맛·여운, 점수${NOTE_PHOTO_ENABLED ? ", 사진이" : "가"} 시음 노트 라운지에 보여요. 마신 곳은 따로 고른 경우에만 보여요. 글쓴이 이름은 보이지 않아요. 체크하지 않으면 나만 볼 수 있어요.`}
+                  : `공개하면 ${drink} 이름, 마신 날, ${cocktail ? "베이스, 외관" : "마시는 방법"}, 함께 먹은 음식, 메모, 향·맛·여운, 점수${NOTE_PHOTO_ENABLED ? ", 사진이" : "가"} 시음 노트 라운지에 보여요. 마신 곳은 따로 고른 경우에만 보여요. 글쓴이 이름은 보이지 않아요. 체크하지 않으면 나만 볼 수 있어요.`}
               </p>
               {draft.visibility === "PUBLIC" && draft.place.trim() && (
                 <label className="mt-1 flex min-h-11 items-center gap-3 text-sm">

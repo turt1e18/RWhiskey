@@ -8,7 +8,11 @@ export type EntrySource = { kind: "LEGACY_ORDER" | "VERIFIED_RECORD" | "AI_OPERA
 /** 주종. 만들 때 정하고 바꾸지 않는다. */
 export type Beverage = "WHISKY" | "COCKTAIL";
 export const BEVERAGE_LABELS: Record<Beverage, string> = { WHISKY: "위스키", COCKTAIL: "칵테일" };
-export type EntryDetails = { appearance: string | null; base: string | null };
+/** 주소의 ?type= 값. 모르는 값은 전체(null). */
+export const parseBeverage = (value: string | null): Beverage | null => value === "WHISKY" || value === "COCKTAIL" ? value : null;
+/** paired: 함께 먹은 음식 있음(true)·없음(false)·적지 않음(null/없음). 아래 둘은 이전 서버 응답에는 없다. */
+export type EntryDetails = { appearance: string | null; base: string | null; paired?: boolean | null; food?: string | null };
+export const pairingText = (details: EntryDetails | null | undefined) => details?.paired === true ? details.food || "있음" : details?.paired === false ? "없음" : null;
 
 export interface TastingEntry {
   id: number;
@@ -101,16 +105,19 @@ export interface EntryDraft {
   /** 아래 둘은 칵테일에만 쓴다. */
   appearance: string;
   base: string;
+  /** 함께 먹은 음식: 있음·없음·고르지 않음. food는 있음일 때만 보낸다. */
+  paired: boolean | null;
+  food: string;
 }
 
 export const SERVING_LABELS: Record<EntryServing, string> = {
   NEAT: "스트레이트", ROCKS: "온더록스", WATER: "물 조금", HIGHBALL: "하이볼", OTHER: "기타",
 };
-export const LIMITS = { whiskeyName: 255, memo: 2000, part: 500, place: 100, base: 100 } as const;
+export const LIMITS = { whiskeyName: 255, memo: 2000, part: 500, place: 100, base: 100, food: 100 } as const;
 
 export function emptyDraft(clientKey: string, whiskeyName = ""): EntryDraft {
   return { clientKey, status: "TASTED", whiskeyName, tastedOn: "", serving: null, memo: "", nose: "", palate: "", finish: "", rating: null, visibility: "PRIVATE",
-    beverageType: "WHISKY", place: "", placePublic: false, appearance: "", base: "" };
+    beverageType: "WHISKY", place: "", placePublic: false, appearance: "", base: "", paired: null, food: "" };
 }
 
 export function draftFromEntry(entry: TastingEntry, clientKey: string): EntryDraft {
@@ -120,6 +127,7 @@ export function draftFromEntry(entry: TastingEntry, clientKey: string): EntryDra
     rating: entry.rating, visibility: entry.visibility,
     beverageType: entry.beverageType ?? "WHISKY", place: entry.place ?? "", placePublic: entry.placePublic ?? false,
     appearance: entry.details?.appearance ?? "", base: entry.details?.base ?? "",
+    paired: entry.details?.paired ?? null, food: entry.details?.food ?? "",
   };
 }
 
@@ -142,7 +150,10 @@ export function toRequest(draft: EntryDraft, create?: { source?: EntrySource }):
     visibility: wish ? "PRIVATE" : draft.visibility,
     beverageType: draft.beverageType,
     place, placePublic: place !== null && draft.placePublic,
-    details: cocktail && !wish ? { appearance: text(draft.appearance), base: text(draft.base) } : null,
+    details: !wish && (cocktail || draft.paired !== null) ? {
+      appearance: cocktail ? text(draft.appearance) : null, base: cocktail ? text(draft.base) : null,
+      ...(draft.paired !== null && { paired: draft.paired, food: draft.paired ? text(draft.food) : null }),
+    } : null,
   };
 }
 
@@ -155,6 +166,7 @@ export function draftProblem(draft: EntryDraft, nameLocked: boolean, today: stri
   if (draft.memo.trim().length > LIMITS.memo) return `메모는 ${LIMITS.memo}자까지 쓸 수 있어요.`;
   if (draft.place.trim().length > LIMITS.place) return `마신 곳은 ${LIMITS.place}자까지 쓸 수 있어요.`;
   if (draft.base.trim().length > LIMITS.base) return `베이스는 ${LIMITS.base}자까지 쓸 수 있어요.`;
+  if (draft.paired && draft.food.trim().length > LIMITS.food) return `함께 먹은 음식은 ${LIMITS.food}자까지 쓸 수 있어요.`;
   if (draft.appearance.trim().length > LIMITS.part) return `외관은 ${LIMITS.part}자까지 쓸 수 있어요.`;
   if ([draft.nose, draft.palate, draft.finish].some((part) => part.trim().length > LIMITS.part)) return `향·맛·여운은 각각 ${LIMITS.part}자까지 쓸 수 있어요.`;
   return null;
@@ -174,11 +186,11 @@ export function loadDraft(store: Store, key: string): EntryDraft | null {
     if (typeof value !== "object" || value === null) return null;
     const draft = { ...emptyDraft(""), ...(value as Partial<EntryDraft>) };
     // 손상됐거나 예전 형식인 초안은 버린다.
-    const strings = [draft.clientKey, draft.whiskeyName, draft.tastedOn, draft.memo, draft.nose, draft.palate, draft.finish, draft.place, draft.appearance, draft.base];
+    const strings = [draft.clientKey, draft.whiskeyName, draft.tastedOn, draft.memo, draft.nose, draft.palate, draft.finish, draft.place, draft.appearance, draft.base, draft.food];
     const valid = strings.every((item) => typeof item === "string") && draft.clientKey !== "" &&
       (draft.status === "WISH" || draft.status === "TASTED") && (draft.rating === null || typeof draft.rating === "number") &&
       (draft.serving === null || draft.serving in SERVING_LABELS) && (draft.visibility === "PRIVATE" || draft.visibility === "PUBLIC") &&
-      draft.beverageType in BEVERAGE_LABELS && typeof draft.placePublic === "boolean";
+      draft.beverageType in BEVERAGE_LABELS && typeof draft.placePublic === "boolean" && (draft.paired === null || typeof draft.paired === "boolean");
     return valid ? draft : null;
   } catch { return null; }
 }

@@ -1,4 +1,5 @@
 "use client";
+import { pairingText } from '@/lib/notes/entryDraft';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {useParams} from 'next/navigation';
 import {ApiResponseError} from '@/api/apiClient';
@@ -74,9 +75,9 @@ export default function AdminLoungeReportPage(){
     <p className="text-sm"><span className="font-semibold">상태</span> · {stateLabel[s]} · 글 #{detail.entryId}{entry?.publishedAt&&` · ${when(entry.publishedAt)} 공개`}</p>
     {entry&&<section aria-label="글 내용" className="mt-4 space-y-3 rounded-sm border border-[#4a3728]/25 bg-white/40 p-4 text-sm">
       {NOTE_PHOTO_ENABLED&&<PhotoGallery photos={parsePhotos(entry.photos)} name={entry.whiskeyName} onExpired={()=>void load()}/>}
-      {([['주종',entry.beverageType==='COCKTAIL'?'칵테일':null],['베이스',entry.details?.base],['외관',entry.details?.appearance],['마신 곳(공개)',entry.placePublic?entry.place:null],['향',entry.nose],['맛',entry.palate],['여운',entry.finish],['메모',entry.memo]] as const).map(([k,v])=>v&&
+      {([['주종',entry.beverageType==='COCKTAIL'?'칵테일':null],['베이스',entry.details?.base],['외관',entry.details?.appearance],['마신 곳(공개)',entry.placePublic?entry.place:null],['향',entry.nose],['맛',entry.palate],['여운',entry.finish],['함께 먹은 음식',pairingText(entry.details)],['메모',entry.memo]] as const).map(([k,v])=>v&&
         <p key={k} className="whitespace-pre-wrap break-words"><span className="font-semibold">{k}</span> · {v}</p>)}
-      {!entry.details?.appearance&&!entry.nose&&!entry.palate&&!entry.finish&&!entry.memo&&<p className="text-stone-600">적힌 내용이 없어요.</p>}
+      {!entry.details?.appearance&&!entry.nose&&!entry.palate&&!entry.finish&&!entry.memo&&!pairingText(entry.details)&&<p className="text-stone-600">적힌 내용이 없어요.</p>}
     </section>}
 
     <section aria-label="조치" className="mt-6">

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { ApiResponseError } from "@/api/apiClient";
 import { describeEntryError, tastingEntryApi } from "@/api/tastingEntryApi";
-import { dotDate, publicFacts, entryFailure, type SaveFailure, type TastingEntry } from "@/lib/notes/entryDraft";
+import { dotDate, publicFacts, entryFailure, type SaveFailure, type TastingEntry, pairingText } from "@/lib/notes/entryDraft";
 import { EntryProblem, LikeButton, ReportControl, ReportPanel, useEntryActions, useEntryLike } from "../../_components/entryActions";
 import { BackPill, FOCUS, LoginNeeded, NoteNav, useNoteUser } from "../../_components/NoteShell";
 import { ReadOnlyStars } from "../../_components/ScrapbookView";
@@ -28,7 +28,7 @@ function Field({ label, text }: { label: string; text: string | null }) {
 function Detail({ entry, onExpired }: { entry: TastingEntry; onExpired: () => void }) {
   const actions = useEntryActions(entry);
   const like = useEntryLike(entry);
-  const empty = !entry.details?.appearance && !entry.nose && !entry.palate && !entry.finish && !entry.memo;
+  const empty = !entry.details?.appearance && !entry.nose && !entry.palate && !entry.finish && !entry.memo && !pairingText(entry.details);
   const failure = like.failure ?? actions.failure;
   return (
     <article className="note-paper font-kyobo mx-auto w-full max-w-2xl p-6 text-[#1a1a1a] md:p-10">
@@ -44,6 +44,7 @@ function Detail({ entry, onExpired }: { entry: TastingEntry; onExpired: () => vo
         <Field label="향 (Nose)" text={entry.nose} />
         <Field label="맛 (Palate)" text={entry.palate} />
         <Field label="여운 (Finish)" text={entry.finish} />
+        <Field label="함께 먹은 음식" text={pairingText(entry.details)} />
         <Field label="시음 메모" text={entry.memo} />
         {empty && <p className="font-serif italic text-[#3e2616]/75">적힌 내용이 없어요.</p>}
         {entry.rating !== null && (

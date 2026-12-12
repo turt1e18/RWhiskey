@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Wine } from "lucide-react";
 import { describeEntryError, tastingEntryApi } from "@/api/tastingEntryApi";
-import { dotDate, publicFacts, type SaveFailure, type TastingLikeItem } from "@/lib/notes/entryDraft";
+import { dotDate, publicFacts, type SaveFailure, type TastingLikeItem, pairingText } from "@/lib/notes/entryDraft";
 import { EntryProblem, LikeButton, ReportControl, ReportPanel, useEntryActions, useEntryLike } from "../_components/entryActions";
 import { BackPill, FOCUS, LoginNeeded, NoteNav, useNoteUser } from "../_components/NoteShell";
 import { ReadOnlyStars } from "../_components/ScrapbookView";
@@ -41,8 +41,9 @@ function Detail({ item, onUnliked }: { item: TastingLikeItem; onUnliked: () => v
         <Field label="향 (Nose)" text={entry.nose} />
         <Field label="맛 (Palate)" text={entry.palate} />
         <Field label="여운 (Finish)" text={entry.finish} />
+        <Field label="함께 먹은 음식" text={pairingText(entry.details)} />
         <Field label="시음 메모" text={entry.memo} />
-        {!entry.details?.appearance && !entry.nose && !entry.palate && !entry.finish && !entry.memo && <p className="font-serif italic text-[#3e2616]/75">적힌 내용이 없어요.</p>}
+        {!entry.details?.appearance && !entry.nose && !entry.palate && !entry.finish && !entry.memo && !pairingText(entry.details) && <p className="font-serif italic text-[#3e2616]/75">적힌 내용이 없어요.</p>}
         {entry.rating !== null && (
           <div className="border-t border-dotted border-[#3e2616]/30 pt-3">
             <p className="mb-2 text-sm font-bold text-[#3e2616]/80">글쓴이 취향 점수</p>
