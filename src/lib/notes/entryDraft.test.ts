@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { REPORT_REASONS, clearDraft, draftFromEntry, parseSource, sourceNoteHref, draftKey, draftProblem, emptyDraft, pairingText, publicFacts, entryFailure, loadDraft, sameDraft, saveDraft, toRequest, type TastingEntry } from './entryDraft';
+import { REPORT_REASONS, clearDraft, dotDate, draftFromEntry, parseSource, sourceNoteHref, draftKey, draftProblem, emptyDraft, pairingText, publicFacts, entryFailure, loadDraft, sameDraft, saveDraft, toRequest, type TastingEntry } from './entryDraft';
 
 const memory = () => { const data = new Map<string, string>(); return {
   getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => void data.set(key, value), removeItem: (key: string) => void data.delete(key), data }; };
@@ -143,4 +143,10 @@ test('함께 먹은 음식은 두 주종 모두 싣고, 없음이면 음식 이�
   assert.equal(pairingText({ appearance: null, base: null, paired: false }), '없음');
   assert.equal(pairingText(null), null);
   assert.match(draftProblem({ ...draft, food: '가'.repeat(101) }, false, '2026-12-12')!, /100자/);
+});
+
+test('시각은 한국 날짜로, 날짜는 그대로 보여 준다', () => {
+  assert.equal(dotDate('2026-12-12T15:30:00Z'), '2026.12.13');
+  assert.equal(dotDate('2026-12-12T14:59:59Z'), '2026.12.12');
+  assert.equal(dotDate('2026-12-13'), '2026.12.13');
 });

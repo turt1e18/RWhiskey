@@ -21,6 +21,7 @@ import AiRecommendationsList from "@/components/recommendations/AiRecommendation
 import { NoteResponse, NoteReviewRequest } from "@/type/ApiInterface";
 import "./notes.css";
 import { NOTES_V2 } from "@/lib/notes/flag";
+import { dotDate } from "@/lib/notes/entryDraft";
 import { LoginNeeded, NoteShell, useNoteUser } from "./_components/NoteShell";
 import { NotesMenu, type NotesSection } from "./_components/NotesMenu";
 import { useFrameIntro } from "./_components/useFrameIntro";
@@ -138,7 +139,7 @@ function MyNotesInner() {
       finish: note.finish,
       memo: note.memo,
       rating: note.rating,
-      createdAt: note.ratedAt ? note.ratedAt.slice(0, 10).replace(/-/g, ".") : "",
+      createdAt: note.ratedAt ? dotDate(note.ratedAt) : "",
       pairing: note.foodName
     };
   }, []);
