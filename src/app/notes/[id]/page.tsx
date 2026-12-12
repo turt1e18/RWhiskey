@@ -6,12 +6,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { ApiResponseError } from "@/api/apiClient";
 import { describeEntryError, tastingEntryApi } from "@/api/tastingEntryApi";
-import { SERVING_LABELS, dotDate, draftFromEntry, entryFailure, type EntryDraft, type TastingEntry } from "@/lib/notes/entryDraft";
+import { SERVING_LABELS, dotDate, draftFromEntry, entryFailure, type EntryDraft, type TastingEntry, pairingText } from "@/lib/notes/entryDraft";
 import { LoginNeeded, NoteShell, useNoteUser } from "../_components/NoteShell";
 import { EntryLeaf } from "../_components/EntryLeaf";
 import { Spinner } from "../_components/Spinner";
 import { RecommendationNote } from "../_components/RecommendationNote";
 import { NoteForm } from "../_components/NoteForm";
+import { useBack } from "../_components/useBack";
 import { PhotoGallery, PhotoManager } from "../_components/NotePhotos";
 import { NOTE_PHOTO_ENABLED, parsePhotos, type NotePhoto } from "@/lib/notes/notePhoto";
 
@@ -39,6 +40,9 @@ export default function NoteDetailPage() {
     return failed > 0 ? { failed, daily: search.get("reason") === "daily" } : null;
   });
   useEffect(() => { if (photoNotice && id !== null && search.get("photoFailed")) router.replace(`/notes/${id}`, { scroll: false }); }, [photoNotice, id, router, search]);
+  // 주소로 바로 들어온 때의 상위 화면: 이 기록을 마신 날의 달력.
+  const parent = entry?.tastedOn ? `/notes/mine?month=${entry.tastedOn.slice(0, 7)}&day=${entry.tastedOn}&days=1` : "/notes/mine";
+  const { back: leave } = useBack(parent);
   const photos = useMemo(() => parsePhotos(entry?.photos), [entry]);
   // 사진을 다시 올리면 실패 안내는 더 필요 없다.
   const setPhotos = useCallback((next: NotePhoto[]) => {
@@ -69,12 +73,12 @@ export default function NoteDetailPage() {
   async function remove() {
     if (!entry || busy) return;
     setBusy(true); setProblem(null);
-    try { await tastingEntryApi.remove(entry.id); router.replace("/notes/entries"); }
+    try { await tastingEntryApi.remove(entry.id); leave(); }
     catch (error) { setProblem(describeEntryError(error, "delete")); setBusy(false); setConfirming(false); }
   }
 
   return (
-    <NoteShell title={entry?.whiskeyName ?? "시음 기록"} back={{ href: "/notes/entries", label: "← 시음 기록" }} leftPaper left={entry ? <EntryLeaf paper draft={editing && preview ? preview : draftFromEntry(entry, String(entry.id))} extra={entry.source?.kind === "AI_OPERATION" ? <RecommendationNote paper operationId={entry.source.ref} /> : undefined}
+    <NoteShell title={entry?.whiskeyName ?? "시음 기록"} back={{ href: parent, label: "← 내 기록" }} leftPaper left={entry ? <EntryLeaf paper draft={editing && preview ? preview : draftFromEntry(entry, String(entry.id))} extra={entry.source?.kind === "AI_OPERATION" ? <RecommendationNote paper operationId={entry.source.ref} /> : undefined}
         photo={!NOTE_PHOTO_ENABLED ? undefined : entry.mine
           ? <PhotoManager entryId={entry.id} name={entry.whiskeyName} photos={photos} onPhotos={setPhotos} onExpired={() => void load()} publicNote={entry.visibility === "PUBLIC"} />
           : <div className="mt-4"><PhotoGallery photos={photos} name={entry.whiskeyName} onExpired={() => void load()} /></div>} /> : <div aria-hidden className="h-full" />}>
@@ -115,24 +119,28 @@ export default function NoteDetailPage() {
               {entry.hidden && <p role="status" className="mt-3 rounded border border-[#4a3728]/40 p-3 text-sm leading-6">다른 회원의 신고를 운영진이 확인해 라운지에서 숨겼어요. 이 기록은 나에게는 그대로 남아요. 내용을 고쳐도 자동으로 다시 공개되지는 않아요.</p>}
               <dl>
                 <Row name="마신 날" value={entry.tastedOn ? dotDate(entry.tastedOn) : null} />
+                <Row name="마신 곳" value={entry.place ? `${entry.place}${entry.placePublic && entry.visibility === "PUBLIC" ? " (라운지에도 보임)" : ""}` : null} />
+                <Row name="베이스" value={entry.details?.base ?? null} />
                 <Row name="마신 방법" value={entry.serving ? SERVING_LABELS[entry.serving] : null} />
+                <Row name="함께 먹은 음식" value={pairingText(entry.details)} />
                 <Row name="메모" value={entry.memo} />
+                <Row name="외관" value={entry.details?.appearance ?? null} />
                 <Row name="향" value={entry.nose} />
                 <Row name="맛" value={entry.palate} />
                 <Row name="여운" value={entry.finish} />
                 <Row name="내 취향 점수" value={entry.rating !== null ? `${entry.rating.toFixed(1)} / 5.0` : null} />
               </dl>
-              {!entry.memo && !entry.nose && !entry.palate && !entry.finish && entry.rating === null && (
+              {!entry.memo && !entry.details?.appearance && !entry.nose && !entry.palate && !entry.finish && !pairingText(entry.details) && entry.rating === null && (
                 <p className="mt-6 text-sm text-[#3e2616]/70">아직 적은 내용이 없어요. 수정에서 느낌을 남겨 보세요.</p>
               )}
               <div className="mt-8 flex flex-wrap items-center gap-2 border-t border-[#3e2616]/15 pt-5">
-                <button type="button" onClick={() => { setJustSaved(false); setEditing(true); }} className="min-h-12 flex-1 rounded-md bg-[#3e2616] px-5 font-serif font-bold tracking-wider text-[#fdfbf7] shadow-sm transition hover:bg-[#573620] active:scale-[0.99]">
+                <button type="button" onClick={() => { setJustSaved(false); setEditing(true); }} className="min-h-12 flex-1 rounded-sm bg-[#3e2616] px-5 font-serif font-bold tracking-wider text-[#fdfbf7] shadow-sm transition hover:bg-[#573620] active:scale-[0.99]">
                   {entry.status === "WISH" ? "마셨어요 · 기록하기" : "수정"}
                 </button>
                 {entry.source === null && (
-                  <Link href={`/notes/new`} className="inline-flex min-h-12 items-center justify-center rounded-md border border-[#3e2616]/50 px-5 font-serif font-bold tracking-wider transition hover:bg-[#3e2616]/10">새 기록</Link>
+                  <Link href={`/notes/new`} className="inline-flex min-h-12 items-center justify-center rounded-sm border border-[#3e2616]/50 px-5 font-serif font-bold tracking-wider transition hover:bg-[#3e2616]/10">새 기록</Link>
                 )}
-                <button type="button" onClick={() => setConfirming(true)} className="min-h-12 rounded-md border border-[#a8201a]/70 px-4 font-serif font-bold tracking-wider text-[#a8201a] transition hover:bg-[#a8201a]/10">삭제</button>
+                <button type="button" onClick={() => setConfirming(true)} className="min-h-12 rounded-sm border border-[#a8201a]/70 px-4 font-serif font-bold tracking-wider text-[#a8201a] transition hover:bg-[#a8201a]/10">삭제</button>
               </div>
               {confirming && (
                 <div role="alertdialog" aria-labelledby="del-title" aria-describedby="del-desc" className="mt-4 rounded border border-[#a8201a]/50 bg-white/60 p-4">

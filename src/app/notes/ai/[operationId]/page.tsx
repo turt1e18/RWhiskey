@@ -14,8 +14,10 @@ import WhiskeyCollectedBottlingPanel from '@/components/recommendations/WhiskeyC
 import {collectedBodyHidden,sourceReadFailure} from '@/lib/recommendations/collectedCandidate';
 import {useCollectedLease} from '@/lib/recommendations/useCollectedLease';
 import {refreshResultInformation,whiskeyResultInformation} from '@/lib/recommendations/whiskeyResultInformation';
+import { useBack } from "../../_components/useBack";
 
 export default function AiTastingNotePage(){
+  const { back, hasHistory } = useBack('/notes?section=recommended');
   const params=useParams<{operationId:string}>();const id=params.operationId;
   const uid=useAuthStore(s=>s.user?.uid);const initialized=useAuthStore(s=>s.isInitialized);const fetchUser=useAuthStore(s=>s.fetchUser);
   const owner=useRef({uid,id});owner.current={uid,id};const generation=useRef(0);
@@ -66,7 +68,7 @@ export default function AiTastingNotePage(){
   const field='mt-2 min-h-11 w-full rounded border border-[#4a3728]/40 bg-white/50 p-3';
   const display=product&&!hidden?whiskeyResultInformation(product,leaseNow):null;
   return <main className="min-h-dvh bg-[#1a120d] px-4 py-8 text-stone-900"><div className="mx-auto max-w-xl rounded border border-[#4a3728] bg-[#efe2c9] p-6">
-    <Link href="/notes" className="inline-flex min-h-11 items-center text-sm underline">내 시음 노트로</Link>
+    <Link href="/notes?section=recommended" onClick={(event) => { event.preventDefault(); back(); }} className="inline-flex min-h-11 items-center text-sm underline">{hasHistory ? "← 뒤로" : "← 추천으로 만난 한 잔"}</Link>
     <h1 className="mt-4 font-serif text-2xl font-bold">마신 뒤 남기는 한 잔의 기록</h1>
     <p className="mt-3 break-words font-semibold">{!hidden?name:''}</p>
     <p className="mt-3 text-xs leading-6">추천으로 만난 한 잔에 대한 나의 시음 기록이에요.</p>
