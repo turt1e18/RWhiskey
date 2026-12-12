@@ -21,14 +21,47 @@ import AiRecommendationsList from "@/components/recommendations/AiRecommendation
 import { NoteResponse, NoteReviewRequest } from "@/type/ApiInterface";
 import "./notes.css";
 import { NOTES_V2 } from "@/lib/notes/flag";
+import { LoginNeeded, NoteShell, useNoteUser } from "./_components/NoteShell";
 import { NotesMenu, type NotesSection } from "./_components/NotesMenu";
 import { useFrameIntro } from "./_components/useFrameIntro";
+import { OpeningCover } from "./_components/OpeningCover";
 
 type View = "notes" | "lounge" | "scrapbook";
 type NoteMode = "list" | "review";
 
 export default function MyNotesPage() {
-  return <Suspense fallback={null}><MyNotesInner /></Suspense>;
+  return <Suspense fallback={null}><NotesRoute /></Suspense>;
+}
+
+/** 새 시음 노트(스위치 켬)의 첫 화면은 목차다. 내 기록은 /notes/mine. ?section= 화면과 스위치 끈 화면은 그대로다. */
+function NotesRoute() {
+  const section = useSearchParams().get("section");
+  if (!NOTES_V2 || section === "ai" || section === "sheet" || section === "verified") return <MyNotesInner />;
+  return section === "recommended" ? <Recommended /> : <Index />;
+}
+
+/** 처음 보이는 목차: 왼쪽 가죽 표지, 오른쪽에 세 갈래. */
+function Index() {
+  return (
+    <>
+      <OpeningCover />
+      <NoteShell title="테이스팅 노트" eyebrow="My Tasting Diary" menu={false} back={{ href: "/main", label: "← 메인으로", up: true }}>
+        <p className="mt-3 text-xs italic text-[#3e2616]/75">펼쳐 볼 기록을 골라 주세요</p>
+        <NotesMenu verified={false} entries bare />
+      </NoteShell>
+    </>
+  );
+}
+
+/** 추천으로 만난 한 잔. 다른 노트 화면과 같은 틀을 쓴다. */
+function Recommended() {
+  const { uid, ready } = useNoteUser();
+  return (
+    <NoteShell title="추천으로 만난 한 잔">
+      {!ready ? <p role="status" className="mt-6 text-sm">불러오는 중…</p> : uid === null ? <LoginNeeded />
+        : <AiRecommendationsList fill heading="저장한 추천" />}
+    </NoteShell>
+  );
 }
 
 function MyNotesInner() {

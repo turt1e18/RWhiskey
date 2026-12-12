@@ -178,7 +178,7 @@ test.describe("LG 시음 노트 라운지 (b 계정 시점)", () => {
     await page.goBack();
     await expect(page.getByRole("tab", { name: "최신" })).toHaveAttribute("aria-selected", "true");
     await page.getByRole("link", { name: `${PUB} 자세히 보기` }).click();
-    await page.getByRole("link", { name: "← 라운지" }).click();
+    await page.getByRole("link", { name: "← 뒤로" }).click();
     await expect(page).toHaveURL(/\/notes\/lounge\?sort=latest$/);
     await expect(page.getByRole("tab", { name: "최신" })).toHaveAttribute("aria-selected", "true");
     await page.goto("/notes/lounge?sort=latest");

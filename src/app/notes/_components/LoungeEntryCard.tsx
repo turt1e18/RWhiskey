@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { LoungeSort } from "@/api/tastingEntryApi";
 import { memo } from "react";
 import { motion } from "framer-motion";
-import { SERVING_LABELS, dotDate, type TastingEntry } from "@/lib/notes/entryDraft";
+import { dotDate, publicFacts, type TastingEntry, pairingText } from "@/lib/notes/entryDraft";
 import { EntryProblem, LikeButton, useEntryLike } from "./entryActions";
 import { ReadOnlyStars } from "./ScrapbookView";
 import { NOTE_PHOTO_ENABLED, parsePhotos } from "@/lib/notes/notePhoto";
@@ -22,7 +22,7 @@ const Pin = ({ color }: { color: string }) => (
 // "더 보기"로 목록이 길어져도 이미 그려진 카드는 다시 그리지 않는다(entry·index가 그대로면 건너뜀).
 export const LoungeEntryCard = memo(function LoungeEntryCard({ entry, index, onLiked, sort }: { entry: TastingEntry; index: number; onLiked?: (id: number, liked: boolean) => void; sort?: LoungeSort }) {
   const like = useEntryLike(entry, (liked) => onLiked?.(entry.id, liked));
-  const parts: [string, string | null][] = [["향", entry.nose], ["맛", entry.palate], ["여운", entry.finish]];
+  const parts: [string, string | null][] = [["외관", entry.details?.appearance ?? null], ["향", entry.nose], ["맛", entry.palate], ["여운", entry.finish], ["함께 먹은 음식", pairingText(entry.details)]];
   const photos = NOTE_PHOTO_ENABLED ? parsePhotos(entry.photos) : [];
   const cover = photos[0];
 
@@ -49,7 +49,7 @@ export const LoungeEntryCard = memo(function LoungeEntryCard({ entry, index, onL
         {entry.rating !== null && <div className="mt-3"><span className="sr-only">5점 만점에 {entry.rating}점</span><span aria-hidden><ReadOnlyStars value={entry.rating} size={16} /></span></div>}
         <p className="font-pretendard-nums mt-2 text-xs text-[#3e2616]/75">
           {entry.publishedAt && `${dotDate(entry.publishedAt)} 공개`}
-          {entry.tastedOn && ` · ${dotDate(entry.tastedOn)} 마심`}{entry.serving && ` · ${SERVING_LABELS[entry.serving]}`}
+          {entry.tastedOn && ` · ${dotDate(entry.tastedOn)} 마심`}{publicFacts(entry).map((fact) => ` · ${fact}`)}
         </p>
 
         <div className="mt-auto flex items-center justify-between border-t border-dotted border-[#3e2616]/30 pt-2">

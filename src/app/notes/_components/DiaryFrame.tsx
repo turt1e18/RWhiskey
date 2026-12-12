@@ -27,7 +27,7 @@ export const DiaryFrame = ({ left, right, rightId, leftPaper = false }: DiaryFra
     >
       {/* 좌측: 가죽 표지, 또는 leftPaper일 때 오른쪽과 같은 종이 */}
       {leftPaper ? (
-        <div className="relative w-full md:w-1/2 md:h-auto md:max-h-[calc(100dvh-8.5rem)] md:overflow-hidden paper-block p-6 md:p-12">
+        <div className="relative w-full md:w-1/2 md:h-auto md:max-h-[calc(100dvh-8.5rem)] md:overflow-y-auto scrollbar-soft paper-block p-6 md:p-5 lg:p-12">
           <div className="pointer-events-none absolute right-0 top-0 hidden h-full w-3 bg-gradient-to-l from-black/15 to-transparent md:block" />
           {left}
         </div>
@@ -52,7 +52,7 @@ export const DiaryFrame = ({ left, right, rightId, leftPaper = false }: DiaryFra
       {/* 우측 종이 */}
       <motion.div
         layoutId={rightId}
-        className="relative w-full md:w-1/2 flex-1 md:flex-none paper-block p-6 md:p-12 overflow-visible"
+        className="relative w-full md:w-1/2 flex-1 md:flex-none paper-block p-6 md:p-5 lg:p-12 overflow-visible"
       >
         <div className="pointer-events-none absolute left-0 top-0 h-full w-3 bg-gradient-to-r from-black/15 to-transparent" />
         {right}

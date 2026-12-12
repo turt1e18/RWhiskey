@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { useAuthStore } from "@/store/authStore";
 import { rememberPath } from "@/lib/loginRedirect";
+import "@/lib/navHistory";
 
 export default function AuthProvider({
   children

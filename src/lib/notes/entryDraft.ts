@@ -4,7 +4,15 @@
 export type EntryStatus = "WISH" | "TASTED";
 export type EntryServing = "NEAT" | "ROCKS" | "WATER" | "HIGHBALL" | "OTHER";
 export type EntryVisibility = "PRIVATE" | "PUBLIC";
-export type EntrySource = { kind: "LEGACY_ORDER" | "VERIFIED_RECORD" | "AI_OPERATION"; ref: string };
+export type EntrySource = { kind: "LEGACY_ORDER" | "VERIFIED_RECORD" | "AI_OPERATION" | "COCKTAIL_ORDER"; ref: string };
+/** 주종. 만들 때 정하고 바꾸지 않는다. */
+export type Beverage = "WHISKY" | "COCKTAIL";
+export const BEVERAGE_LABELS: Record<Beverage, string> = { WHISKY: "위스키", COCKTAIL: "칵테일" };
+/** 주소의 ?type= 값. 모르는 값은 전체(null). */
+export const parseBeverage = (value: string | null): Beverage | null => value === "WHISKY" || value === "COCKTAIL" ? value : null;
+/** paired: 함께 먹은 음식 있음(true)·없음(false)·적지 않음(null/없음). 아래 둘은 이전 서버 응답에는 없다. */
+export type EntryDetails = { appearance: string | null; base: string | null; paired?: boolean | null; food?: string | null };
+export const pairingText = (details: EntryDetails | null | undefined) => details?.paired === true ? details.food || "있음" : details?.paired === false ? "없음" : null;
 
 export interface TastingEntry {
   id: number;
@@ -32,6 +40,12 @@ export interface TastingEntry {
   updatedAt: string;
   /** 사진(최대 3장). 주소는 10분짜리 서명 주소라 만료되면 다시 불러온다. 사진 기능이 꺼진 서버는 보내지 않는다. */
   photos?: unknown;
+  /** 아래 넷은 이전 서버 응답에는 없다. 없으면 위스키·마신 곳 없음으로 본다. */
+  beverageType?: Beverage;
+  /** 남에게는 글쓴이가 공개를 고른 경우에만 온다. */
+  place?: string | null;
+  placePublic?: boolean;
+  details?: EntryDetails | null;
 }
 export interface TastingEntryPage { items: TastingEntry[]; nextCursor: string | null }
 
@@ -65,6 +79,10 @@ export interface TastingEntryRequest {
   finish: string | null;
   rating: number | null;
   visibility: EntryVisibility;
+  beverageType: Beverage;
+  place: string | null;
+  placePublic: boolean;
+  details: EntryDetails | null;
 }
 
 /** 폼이 들고 있는 값. 문자열 칸은 비어 있으면 ""다. */
@@ -81,15 +99,25 @@ export interface EntryDraft {
   finish: string;
   rating: number | null;
   visibility: EntryVisibility;
+  beverageType: Beverage;
+  place: string;
+  placePublic: boolean;
+  /** 아래 둘은 칵테일에만 쓴다. */
+  appearance: string;
+  base: string;
+  /** 함께 먹은 음식: 있음·없음·고르지 않음. food는 있음일 때만 보낸다. */
+  paired: boolean | null;
+  food: string;
 }
 
 export const SERVING_LABELS: Record<EntryServing, string> = {
   NEAT: "스트레이트", ROCKS: "온더록스", WATER: "물 조금", HIGHBALL: "하이볼", OTHER: "기타",
 };
-export const LIMITS = { whiskeyName: 255, memo: 2000, part: 500 } as const;
+export const LIMITS = { whiskeyName: 255, memo: 2000, part: 500, place: 100, base: 100, food: 100 } as const;
 
 export function emptyDraft(clientKey: string, whiskeyName = ""): EntryDraft {
-  return { clientKey, status: "TASTED", whiskeyName, tastedOn: "", serving: null, memo: "", nose: "", palate: "", finish: "", rating: null, visibility: "PRIVATE" };
+  return { clientKey, status: "TASTED", whiskeyName, tastedOn: "", serving: null, memo: "", nose: "", palate: "", finish: "", rating: null, visibility: "PRIVATE",
+    beverageType: "WHISKY", place: "", placePublic: false, appearance: "", base: "", paired: null, food: "" };
 }
 
 export function draftFromEntry(entry: TastingEntry, clientKey: string): EntryDraft {
@@ -97,6 +125,9 @@ export function draftFromEntry(entry: TastingEntry, clientKey: string): EntryDra
     clientKey, status: entry.status, whiskeyName: entry.whiskeyName, tastedOn: entry.tastedOn ?? "", serving: entry.serving,
     memo: entry.memo ?? "", nose: entry.nose ?? "", palate: entry.palate ?? "", finish: entry.finish ?? "",
     rating: entry.rating, visibility: entry.visibility,
+    beverageType: entry.beverageType ?? "WHISKY", place: entry.place ?? "", placePublic: entry.placePublic ?? false,
+    appearance: entry.details?.appearance ?? "", base: entry.details?.base ?? "",
+    paired: entry.details?.paired ?? null, food: entry.details?.food ?? "",
   };
 }
 
@@ -105,25 +136,38 @@ const text = (value: string) => value.trim() || null;
 /** 서버에 보낼 본문. "마실 것"은 평점·공개를 가질 수 없으므로 감상 칸을 비워 보낸다. */
 export function toRequest(draft: EntryDraft, create?: { source?: EntrySource }): TastingEntryRequest {
   const wish = draft.status === "WISH";
+  const cocktail = draft.beverageType === "COCKTAIL";
+  const place = wish ? null : text(draft.place);
   return {
     ...(create && { clientKey: draft.clientKey, ...(create.source && { source: create.source }) }),
     status: draft.status,
     whiskeyName: text(draft.whiskeyName), whiskeyNameEn: null,
     tastedOn: wish ? null : draft.tastedOn || null,
-    serving: wish ? null : draft.serving,
+    serving: wish || cocktail ? null : draft.serving,
     memo: text(draft.memo),
     nose: wish ? null : text(draft.nose), palate: wish ? null : text(draft.palate), finish: wish ? null : text(draft.finish),
     rating: wish ? null : draft.rating,
     visibility: wish ? "PRIVATE" : draft.visibility,
+    beverageType: draft.beverageType,
+    place, placePublic: place !== null && draft.placePublic,
+    details: !wish && (cocktail || draft.paired !== null) ? {
+      appearance: cocktail ? text(draft.appearance) : null, base: cocktail ? text(draft.base) : null,
+      ...(draft.paired !== null && { paired: draft.paired, food: draft.paired ? text(draft.food) : null }),
+    } : null,
   };
 }
 
 /** 저장 전에 화면에서 바로 알려 줄 수 있는 문제. 없으면 null. */
 export function draftProblem(draft: EntryDraft, nameLocked: boolean, today: string): string | null {
-  if (!nameLocked && !draft.whiskeyName.trim()) return "위스키 이름을 적어 주세요.";
-  if (draft.whiskeyName.trim().length > LIMITS.whiskeyName) return `위스키 이름은 ${LIMITS.whiskeyName}자까지 쓸 수 있어요.`;
+  const name = `${BEVERAGE_LABELS[draft.beverageType]} 이름`;
+  if (!nameLocked && !draft.whiskeyName.trim()) return `${name}을 적어 주세요.`;
+  if (draft.whiskeyName.trim().length > LIMITS.whiskeyName) return `${name}은 ${LIMITS.whiskeyName}자까지 쓸 수 있어요.`;
   if (draft.status === "TASTED" && draft.tastedOn && draft.tastedOn > today) return "마신 날은 오늘까지만 고를 수 있어요.";
   if (draft.memo.trim().length > LIMITS.memo) return `메모는 ${LIMITS.memo}자까지 쓸 수 있어요.`;
+  if (draft.place.trim().length > LIMITS.place) return `마신 곳은 ${LIMITS.place}자까지 쓸 수 있어요.`;
+  if (draft.base.trim().length > LIMITS.base) return `베이스는 ${LIMITS.base}자까지 쓸 수 있어요.`;
+  if (draft.paired && draft.food.trim().length > LIMITS.food) return `함께 먹은 음식은 ${LIMITS.food}자까지 쓸 수 있어요.`;
+  if (draft.appearance.trim().length > LIMITS.part) return `외관은 ${LIMITS.part}자까지 쓸 수 있어요.`;
   if ([draft.nose, draft.palate, draft.finish].some((part) => part.trim().length > LIMITS.part)) return `향·맛·여운은 각각 ${LIMITS.part}자까지 쓸 수 있어요.`;
   return null;
 }
@@ -142,10 +186,11 @@ export function loadDraft(store: Store, key: string): EntryDraft | null {
     if (typeof value !== "object" || value === null) return null;
     const draft = { ...emptyDraft(""), ...(value as Partial<EntryDraft>) };
     // 손상됐거나 예전 형식인 초안은 버린다.
-    const strings = [draft.clientKey, draft.whiskeyName, draft.tastedOn, draft.memo, draft.nose, draft.palate, draft.finish];
+    const strings = [draft.clientKey, draft.whiskeyName, draft.tastedOn, draft.memo, draft.nose, draft.palate, draft.finish, draft.place, draft.appearance, draft.base, draft.food];
     const valid = strings.every((item) => typeof item === "string") && draft.clientKey !== "" &&
       (draft.status === "WISH" || draft.status === "TASTED") && (draft.rating === null || typeof draft.rating === "number") &&
-      (draft.serving === null || draft.serving in SERVING_LABELS) && (draft.visibility === "PRIVATE" || draft.visibility === "PUBLIC");
+      (draft.serving === null || draft.serving in SERVING_LABELS) && (draft.visibility === "PRIVATE" || draft.visibility === "PUBLIC") &&
+      draft.beverageType in BEVERAGE_LABELS && typeof draft.placePublic === "boolean" && (draft.paired === null || typeof draft.paired === "boolean");
     return valid ? draft : null;
   } catch { return null; }
 }
@@ -169,7 +214,7 @@ export function entryFailure(status: number | null, code: string | null, action:
   if (status === 409 && code === "SOURCE_ALREADY_RECORDED") return { message: "이 추천으로 쓴 기록이 이미 있어요. 시음 기록에서 열어 보세요.", needsLogin: false };
   if (status === 429) return { message: code === "DAILY_LIKE_LIMIT" ? "오늘 누를 수 있는 좋아요를 모두 썼어요. 내일 다시 눌러 주세요." : code === "DAILY_PUBLISH_LIMIT" ? "오늘은 더 공개할 수 없어요. 내일 다시 시도해 주세요." : code === "DAILY_REPORT_LIMIT" ? "오늘 접수할 수 있는 신고를 모두 썼어요. 내일 다시 신고해 주세요." : "오늘 쓸 수 있는 기록 수를 넘었어요. 내일 다시 시도해 주세요.", needsLogin: false };
   const known: Record<string, string> = {
-    WHISKEY_NAME_REQUIRED: "위스키 이름을 적어 주세요.",
+    WHISKEY_NAME_REQUIRED: "이름을 적어 주세요.",
     TEXT_TOO_LONG: "글이 너무 길어요. 조금 줄인 뒤 다시 저장해 주세요.",
     INVALID_TASTING_DATE: "마신 날은 오늘까지만 고를 수 있어요.",
     INVALID_RATING: "점수를 다시 골라 주세요.",
@@ -183,10 +228,20 @@ export function entryFailure(status: number | null, code: string | null, action:
   return { message: `${verb} 못했어요. 잠시 뒤 다시 시도해 주세요.${kept}`, needsLogin: false };
 }
 
+/**
+ * 남이 보는 화면(라운지·좋아요한 글)의 이름 아래 한 줄. 마신 곳은 글쓴이가 공개를 고른 경우에만 넣는다.
+ */
+export const publicFacts = (entry: TastingEntry) => [
+  entry.beverageType === "COCKTAIL" ? BEVERAGE_LABELS.COCKTAIL : null,
+  entry.details?.base,
+  entry.serving ? SERVING_LABELS[entry.serving] : null,
+  entry.placePublic ? entry.place : null,
+].filter((fact): fact is string => Boolean(fact));
+
 /** "2026-11-17" → "2026.11.17" */
 export const dotDate = (iso: string) => iso.slice(0, 10).replace(/-/g, ".");
 
-const SOURCE_KINDS = ["LEGACY_ORDER", "VERIFIED_RECORD", "AI_OPERATION"] as const;
+const SOURCE_KINDS = ["LEGACY_ORDER", "VERIFIED_RECORD", "AI_OPERATION", "COCKTAIL_ORDER"] as const;
 
 /** 추천에서 노트를 쓰러 가는 주소. 추천 종류와 식별자를 쿼리로 넘긴다. */
 export const sourceNoteHref = (source: EntrySource) => `/notes/new?source=${source.kind}:${encodeURIComponent(source.ref)}`;

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { REPORT_REASONS, clearDraft, draftFromEntry, parseSource, sourceNoteHref, draftKey, draftProblem, emptyDraft, entryFailure, loadDraft, sameDraft, saveDraft, toRequest, type TastingEntry } from './entryDraft';
+import { REPORT_REASONS, clearDraft, draftFromEntry, parseSource, sourceNoteHref, draftKey, draftProblem, emptyDraft, pairingText, publicFacts, entryFailure, loadDraft, sameDraft, saveDraft, toRequest, type TastingEntry } from './entryDraft';
 
 const memory = () => { const data = new Map<string, string>(); return {
   getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => void data.set(key, value), removeItem: (key: string) => void data.delete(key), data }; };
@@ -109,4 +109,38 @@ test('좋아요 실패는 이유별 안내 문구를 준다', () => {
   assert.match(entryFailure(429, 'DAILY_LIKE_LIMIT', 'like').message, /좋아요/);
   assert.match(entryFailure(400, 'CANNOT_LIKE_OWN', 'like').message, /내가 쓴 글/);
   assert.match(entryFailure(404, null, 'like').message, /더 이상 볼 수 없어요/);
+});
+
+test('칵테일은 마시는 방법을 빼고 외관·베이스·마신 곳을 싣는다', () => {
+  const draft = { ...emptyDraft('k', '진 토닉'), beverageType: 'COCKTAIL' as const, serving: 'ROCKS' as const, place: ' 동네 바 ', placePublic: true, appearance: ' 맑음 ', base: '진' };
+  const body = toRequest(draft);
+  assert.deepEqual([body.serving, body.beverageType, body.place, body.placePublic], [null, 'COCKTAIL', '동네 바', true]);
+  assert.deepEqual(body.details, { appearance: '맑음', base: '진' });
+  const wish = toRequest({ ...draft, status: 'WISH' });
+  assert.deepEqual([wish.place, wish.placePublic, wish.details], [null, false, null]);
+  const whisky = toRequest({ ...draft, beverageType: 'WHISKY' });
+  assert.deepEqual([whisky.serving, whisky.place, whisky.details], ['ROCKS', '동네 바', null]);
+  assert.equal(toRequest({ ...draft, place: ' ' }).placePublic, false);
+  assert.match(draftProblem({ ...draft, whiskeyName: '' }, false, '2026-12-11')!, /칵테일 이름/);
+  assert.match(draftProblem({ ...draft, place: '가'.repeat(101) }, false, '2026-12-11')!, /100자/);
+});
+
+test('칵테일 추천 주소를 알아보고, 남이 보는 줄에는 공개한 마신 곳만 넣는다', () => {
+  assert.deepEqual(parseSource(new URL(sourceNoteHref({ kind: 'COCKTAIL_ORDER', ref: '31' }), 'http://x').searchParams.get('source')), { kind: 'COCKTAIL_ORDER', ref: '31' });
+  const entry = { beverageType: 'COCKTAIL', details: { appearance: null, base: '럼' }, serving: null, place: '집', placePublic: false } as unknown as TastingEntry;
+  assert.deepEqual(publicFacts(entry), ['칵테일', '럼']);
+  assert.deepEqual(publicFacts({ ...entry, placePublic: true }), ['칵테일', '럼', '집']);
+});
+
+test('함께 먹은 음식은 두 주종 모두 싣고, 없음이면 음식 이름을 버린다', () => {
+  const draft = { ...emptyDraft('k', '발베니'), paired: true, food: ' 다크 초콜릿 ' };
+  assert.deepEqual(toRequest(draft).details, { appearance: null, base: null, paired: true, food: '다크 초콜릿' });
+  assert.deepEqual(toRequest({ ...draft, paired: false }).details, { appearance: null, base: null, paired: false, food: null });
+  assert.equal(toRequest({ ...draft, paired: null }).details, null);
+  assert.equal(toRequest({ ...draft, status: 'WISH' }).details, null);
+  assert.equal(pairingText({ appearance: null, base: null, paired: true, food: '치즈' }), '치즈');
+  assert.equal(pairingText({ appearance: null, base: null, paired: true }), '있음');
+  assert.equal(pairingText({ appearance: null, base: null, paired: false }), '없음');
+  assert.equal(pairingText(null), null);
+  assert.match(draftProblem({ ...draft, food: '가'.repeat(101) }, false, '2026-12-12')!, /100자/);
 });
