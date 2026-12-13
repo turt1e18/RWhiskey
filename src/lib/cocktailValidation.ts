@@ -18,3 +18,12 @@ export function cocktailMismatch(result: any, req: CocktailCheckInput): string |
   if (req.experienceLevel === "home_bar" && (list.length === 0 || !Array.isArray(result.method) || result.method.length === 0)) return "recipe";
   return null;
 }
+
+/** AI가 적은 도수("약 15%", "10~14%")가 고른 구간 밖인가. 검수 목록과 같은 경계(12%, 22%). 숫자가 없으면 판단하지 않는다. */
+export function strengthMissed(abv: unknown, strength: unknown, isNonAlcoholic?: boolean): boolean {
+  if (isNonAlcoholic || (strength !== "light" && strength !== "medium" && strength !== "strong")) return false;
+  const nums = (String(abv ?? "").match(/\d+(\.\d+)?/g) ?? []).map(Number);
+  if (nums.length === 0) return false;
+  const mid = nums.reduce((a, b) => a + b, 0) / nums.length;
+  return (mid <= 12 ? "light" : mid <= 22 ? "medium" : "strong") !== strength;
+}
