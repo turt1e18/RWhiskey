@@ -1,6 +1,6 @@
 import { catalogEnabled, catalogPrompt, catalogSchema, fetchCandidates, fetchRecipe, catalogPick, catalogTexts, type CatalogCandidates } from "@/server/cocktailCatalog";
 import { authorizeLegacyProvider, legacyProviderError, LegacyProviderFailure } from "@/server/legacyProviderGuard";
-import { cocktailMismatch } from "@/lib/cocktailValidation";
+import { cocktailMismatch, strengthMissed } from "@/lib/cocktailValidation";
 import { GoogleGenAI, Type } from "@google/genai";
 import { NextResponse } from "next/server";
 
@@ -344,6 +344,8 @@ ${mainTasteTag ? `Priority Taste: ${mainTasteTag} (This is the most important fa
         resultText = normalizeByType(parsed, type);
         // 기피 재료·무알콜·홈바 레시피 조건과 어긋난 칵테일은 내보내지 않는다(횟수는 아래에서 되돌린다).
         if (type == 1 && cocktailMismatch(resultText, data)) throw new LegacyProviderFailure("COCKTAIL_MISMATCH", 502);
+        // AI는 도수 요청을 어길 수 있다. 벗어나면 검수 목록 경로와 같은 "조건을 넓혔어요" 안내를 띄운다.
+        if (type == 1 && strengthMissed(resultText.abv, data.strength, data.isNonAlcoholic)) resultText.relaxed = ["STRENGTH"];
       }
     }
 
