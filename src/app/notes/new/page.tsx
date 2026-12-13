@@ -33,7 +33,7 @@ function NewNote() {
   const [clientKey] = useState(() => crypto.randomUUID());
   // 칵테일 추천에서 왔으면 저장된 추천에서 이름과 베이스를 가져와 채운다(저장할 이름은 서버가 정한다).
   const [recommended, setRecommended] = useState({ whiskeyName: "", base: "" });
-  const initial = useMemo(() => ({ ...emptyDraft(clientKey), tastedOn: date, beverageType, ...recommended }), [clientKey, date, beverageType, recommended]);
+  const initial = useMemo(() => ({ ...emptyDraft(clientKey), tastedOn: source ? seoulToday() : date, beverageType, ...recommended }), [clientKey, source, date, beverageType, recommended]);
   const [preview, setPreview] = useState<EntryDraft>(initial);
   // 추천 하나에는 기록을 한 번만 쓴다. 이미 쓴 기록이 있으면 새 양식 대신 그 기록으로 간다.
   const [checking, setChecking] = useState(Boolean(source));
