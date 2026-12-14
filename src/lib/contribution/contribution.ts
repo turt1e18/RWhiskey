@@ -40,6 +40,9 @@ export function publicStatus(c:Pick<ContributionView,'status'|'items'|'kind'>):{
     case 'NEEDS_INFO':return {label:'조금 더 알려주세요',tone:'ask'};
     case 'WITHDRAWN':return {label:'취소했어요',tone:'no'};
     case 'APPLIED':
+      if(c.items.length>0&&c.items.every(i=>i.decision==='REJECTED'))return {label:'이번에는 반영하지 않았어요',tone:'no'};
+      // 기타 제보는 자동 반영이 없다(하이볼 레시피 제보가 여기에 온다).
+      if(c.kind==='OTHER')return {label:'확인했어요',tone:'done'};
       if(c.items.some(i=>i.decision==='SEPARATE_RELEASE'))return {label:'다른 에디션(판)으로 따로 등록했어요',tone:'done'};
       if(c.kind==='NEW_BOTTLE')return {label:'위스키 정보에 등록했어요',tone:'done'};
       return {label:c.items.some(i=>i.decision==='REJECTED')?'일부 반영됐어요':'반영됐어요',tone:'done'};
@@ -54,6 +57,7 @@ export function itemResult(decision:ItemDecision,apply:ItemApply,status?:Contrib
   if(status==='WITHDRAWN')return '취소해서 확인하지 않았어요';
   if(apply==='REVERTED')return '되돌렸어요';
   if(decision==='REJECTED')return '반영하지 않았어요';
+  if(decision==='APPROVED'&&status==='APPLIED')return '확인했어요';
   if(decision==='APPROVED'||decision==='SEPARATE_RELEASE')return '반영을 준비하고 있어요';
   return '확인하고 있어요';
 }

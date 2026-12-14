@@ -61,3 +61,10 @@ test('withdrawn items do not read as still being checked',()=>{
   assert.equal(itemResult('PENDING','NONE','IN_REVIEW'),'확인하고 있어요');
   assert.equal(itemResult('APPROVED','APPLIED','APPLIED'),'반영됐어요');
 });
+test('결정만 하고 끝난 제보는 승인·거절에 맞는 문구를 보인다', () => {
+  const one=(decision:'APPROVED'|'REJECTED')=>[{field:'OTHER' as const,proposed:null,decision,apply:'NONE' as const,reasonPublic:null}];
+  assert.equal(publicStatus({status:'APPLIED',kind:'OTHER',items:one('REJECTED')}).label,'이번에는 반영하지 않았어요');
+  // 운영자 선택지는 "확인함(반영 없음)"이라 반영됐다고 말하지 않는다.
+  assert.equal(publicStatus({status:'APPLIED',kind:'OTHER',items:one('APPROVED')}).label,'확인했어요');
+  assert.equal(itemResult('APPROVED','NONE','APPLIED'),'확인했어요');
+});

@@ -5,13 +5,13 @@ export type ContributionKind='CORRECTION'|'NEW_BOTTLE'|'DUPLICATE'|'OTHER';
 export type ContributionStatus='SUBMITTED'|'IN_REVIEW'|'NEEDS_INFO'|'HELD'|'DECIDED'|'APPLYING'|'APPLIED'|'APPLY_FAILED'|'WITHDRAWN';
 export type ItemDecision='PENDING'|'APPROVED'|'SEPARATE_RELEASE'|'REJECTED'|'HELD';
 export type ItemApply='NONE'|'APPLIED'|'FAILED'|'CONFLICT'|'REVERTED';
-export type ContributionEntry='STANDALONE'|'NAV'|'NOTES_AI';
+export type ContributionEntry='STANDALONE'|'NAV'|'NOTES_AI'|'HIGHBALL';
 
 export interface ContributionTargetCandidate {bottlingId:number;displayName:string;edition:string|null;batchCode:string|null;
   ageYears:number|null;ageStatementType:string;abv:string|null;volumeMl:number|null;verified:boolean}
 export interface ContributionSubmitInput {kind:ContributionKind;target?:{type:'CATALOG';id:number}|null;newBottle?:{name:string}|null;
   items:{field:InformationReportField;content?:string|null}[];source?:InformationReportSource|null;sourceUrl?:string|null;
-  note?:string|null;entryPoint:ContributionEntry}
+  note?:string|null;entryPoint:ContributionEntry;recipeId?:number}
 export interface ContributionReceipt {id:string;status:ContributionStatus;createdAt:string;fields:InformationReportField[];skippedPending:InformationReportField[]}
 export interface ContributionSummary {id:string;kind:ContributionKind;status:ContributionStatus;targetName:string|null;itemCount:number;
   decisions:ItemDecision[];createdAt:string;updatedAt:string}

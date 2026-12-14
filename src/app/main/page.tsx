@@ -14,6 +14,7 @@ import LogoutControl from "./_components/LogoutControl";
 
 // Wiki in the main menu only once enough articles are public (design Q3); term links follow published slugs instead.
 const WIKI_NAV = process.env.NEXT_PUBLIC_WIKI_ENABLED === "true";
+const HIGHBALL_NAV = process.env.NEXT_PUBLIC_HIGHBALL_ENABLED === "true";
 
 export default function MainScreen() {
   const { isAuthenticated, user } = useAuthStore();
@@ -74,6 +75,11 @@ export default function MainScreen() {
             >
               결과 미리보기
             </a>
+            {HIGHBALL_NAV && (
+              <Link href="/highball" className="text-sm font-medium text-white/80 hover:text-[#ffb247] transition-colors">
+                하이볼
+              </Link>
+            )}
             {WIKI_NAV && (
               <Link href="/wiki" className="text-sm font-medium text-white/80 hover:text-[#ffb247] transition-colors">
                 위키
@@ -210,6 +216,11 @@ export default function MainScreen() {
             >
               결과 미리보기
             </a>
+            {HIGHBALL_NAV && (
+              <Link href="/highball" onClick={() => setIsMenuOpen(false)} className="text-xl font-medium text-white/90 hover:text-[#ffb247]">
+                하이볼
+              </Link>
+            )}
             {WIKI_NAV && (
               <Link href="/wiki" onClick={() => setIsMenuOpen(false)} className="text-xl font-medium text-white/90 hover:text-[#ffb247]">
                 위키

@@ -81,7 +81,8 @@ export default function AdminContributionDetail(){
   const downgradeRisk=!!t&&!separate&&(t.verificationStatus==='VERIFIED'||approved.some(i=>PRODUCT_LEVEL.has(i.field))&&t.verifiedSiblingCount>0);
   const needsCreate=!t||!separate&&view.targetType!=='CATALOG';
   const editable=!['APPLIED','WITHDRAWN'].includes(view.status);
-  const retargetable=!t&&view.targetType!=='CATALOG'&&!['APPLIED','APPLYING','WITHDRAWN'].includes(view.status);
+  const highball=view.targetSnapshot.recipeId!=null;
+  const retargetable=!t&&!highball&&view.targetType!=='CATALOG'&&!['APPLIED','APPLYING','WITHDRAWN'].includes(view.status);
   // Apply uses the saved decision; unsaved edits would be silently dropped, so block until saved.
   const dirty=view.items.some(i=>{const d=drafts[i.field];if(!d||i.apply==='APPLIED')return false;
     const saved=i.decidedValue??{};const vals=Object.fromEntries(Object.entries(d.values).filter(([,v])=>v.trim()!==''));
@@ -93,7 +94,7 @@ export default function AdminContributionDetail(){
     <section aria-label="대상" className="rounded-sm border border-[#4a3728]/25 bg-white/40 p-3 text-sm">
       {t?<><p className="font-semibold">{t.displayName} <span className="font-normal text-stone-600">병 #{t.bottlingId} · {verifiedLabel[t.verificationStatus]??t.verificationStatus}{t.hasCertificate?' · 인증서 있음':''}</span></p>
         <p className="text-xs text-stone-600">같은 제품의 병 {t.siblingCount}개 (인증 {t.verifiedSiblingCount}개)</p></>
-        :<><p className="font-semibold">카탈로그에 없는 대상 <span className="font-normal">{String(view.targetSnapshot.labelName??view.targetSnapshot.brand??'')} {String(view.targetSnapshot.expression??'')}</span></p>
+        :<><p className="font-semibold">{highball?'하이볼 레시피':'카탈로그에 없는 대상'} <span className="font-normal">{String(view.targetSnapshot.displayName??view.targetSnapshot.labelName??view.targetSnapshot.brand??'')} {String(view.targetSnapshot.expression??'')}</span></p>
           {retargetable&&<RetargetStep view={view} onDone={next=>{applyView(next);setMessage({text:'기존 병에 연결했어요. 항목을 다시 결정하세요.',error:false});}}/>}</>}
       {t?.verificationStatus==='NEEDS_REVIEW'&&<ReverifyStep key={t.bottlingId} bottlingId={t.bottlingId} onDone={r=>{void load();
         setMessage({text:`병 #${r.bottlingId}을 다시 인증했어요. 도수·숙성 연수는 '확인된 정보'로, 종류·생산국은 '참고 정보'로 보이고 검증 추천 후보로 돌아가요.${r.invalidated.length?` 옛 근거 ${r.invalidated.length}개는 무효로 표시했어요(삭제 안 함).`:''}`,error:false});}}/>}
