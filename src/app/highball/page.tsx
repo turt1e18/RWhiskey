@@ -6,7 +6,7 @@ import { PaperPage } from "@/components/PaperPage";
 import { rememberPath } from "@/lib/loginRedirect";
 import { ApiResponseError } from "@/api/apiClient";
 import { useAuthStore } from "@/store/authStore";
-import { AVOID, brandsOf, emptySelection, LIQUORS, match, MIXERS, parseAvoid, recommend, resultLabel, TASTES, type Avoid, type Highball, type Selection, type Taste } from "@/lib/highball/match";
+import { AVOID, brandsOf, emptySelection, isBrandRecipe, LIQUORS, match, MIXERS, parseAvoid, recommend, resultLabel, TASTES, type Avoid, type Highball, type Selection, type Taste } from "@/lib/highball/match";
 import HighballList from "./_components/HighballList";
 import ResultBar from "./_components/ResultBar";
 
@@ -96,16 +96,17 @@ export default function HighballPage() {
           {showMixer ? <Chips label="다른 재료" options={options(otherMixers, MIXERS)} selected={sel.mixers} onToggle={v => toggle("mixers", v)} />
             : <button type="button" onClick={() => setMore(m => ({ ...m, mixer: true }))} className={link}>다른 재료 더 보기</button>}
         </div>
-        <Chips label="어떤 맛이 당겨요?" options={Object.entries(TASTES)} selected={[taste]} onToggle={v => setTaste(v as Taste)} />
+        <Chips label="어떤 맛이 좋아요?" options={Object.entries(TASTES)} selected={[taste]} onToggle={v => setTaste(v as Taste)} />
         <details open={sel.avoid.length > 0 || undefined}>
           <summary className="min-h-11 cursor-pointer py-3 text-sm">못 먹는 것{sel.avoid.length > 0 && ` · ${sel.avoid.map(a => AVOID[a]).join(", ")}`}</summary>
-          <Chips label="빼고 추천할 재료" options={Object.entries(AVOID)} selected={sel.avoid} onToggle={v => toggle("avoid", v as Avoid)} />
+          <Chips label="빼고 볼 재료" options={Object.entries(AVOID)} selected={sel.avoid} onToggle={v => toggle("avoid", v as Avoid)} />
         </details>
         <div id="highball-results" tabIndex={-1} className="scroll-mt-4 border-t border-[#4a3728]/30 pt-4 outline-none">
-          {sel.liquors.length ? <><HighballList label={label} list={list} oneMore={result.oneMore} taste={taste} /><p className="mt-4 text-xs text-stone-700">{sel.mixers.length ? "" : "집에 있는 것을 고르면 바로 만들 수 있는 것만 보여요. "}얼음과 가니시는 있다고 볼게요.</p></>
+          {sel.liquors.length ? <><HighballList label={label} list={list} oneMore={result.oneMore} taste={taste} /><p className="mt-4 text-xs text-stone-700">{sel.mixers.length ? "" : "집에 있는 것을 고르면 바로 만들 수 있는 것만 보여요. "}{list.some(isBrandRecipe) ? "상표가 붙은 하이볼도 가진 위스키로 그대로 만들 수 있어요. " : ""}얼음과 가니시는 있다고 볼게요.</p></>
             : <p role="status" className="text-sm">가진 술을 누르면 여기에 바로 나와요.</p>}
         </div>
       </div>}
+      <p className="mt-8 border-t border-[#4a3728]/20 pt-3 text-[11px] leading-relaxed text-stone-500">과다한 음주는 건강에 해롭습니다. 임신 중 음주는 태아의 건강을 해칠 수 있습니다. 음주운전은 자신과 다른 사람의 생명을 위태롭게 할 수 있습니다.</p>
     </PaperPage>
     {all && sel.liquors.length > 0 && <ResultBar targetId="highball-results" label={label} />}
   </>);

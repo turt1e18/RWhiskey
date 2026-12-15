@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { adjust, allergenLabel, canAdjust, emptySelection, match, resultLabel, LIQUORS, MIXERS, parseAvoid, recommend, matchesTaste, type Highball, type HighballIngredient } from './match';
+import { adjust, allergenLabel, canAdjust, emptySelection, isBrandRecipe, match, resultLabel, LIQUORS, MIXERS, parseAvoid, recommend, matchesTaste, type Highball, type HighballIngredient } from './match';
 
 const ing = (name: string, amountText: string, pickGroup: string | null, extra: Partial<HighballIngredient> = {}): HighballIngredient =>
   ({ name, amountText, pickGroup, optional: false, allergenTags: [], ...extra });
@@ -77,6 +77,15 @@ test('고르지 않은 상표 레시피는 확인 상태가 좋아도 일반 레
   const kaku = hb(11, '가쿠 하이볼', [ing('산토리 가쿠빈', '45ml', 'WHISKY'), soda]);
   assert.deepEqual(match([kaku, generic], sel({ liquors: ['WHISKY'] })).ready.map(h => h.id), [10, 11]);
   assert.deepEqual(match([kaku, generic], sel({ liquors: ['WHISKY'], brands: ['산토리 가쿠빈'] })).ready.map(h => h.id), [11, 10]);
+});
+test('소다·토닉만 쓰는 기본 하이볼은 확인 상태가 낮아도 맛 변형보다 앞이다', () => {
+  const basic = hb(20, '위스키 하이볼', [whisky, soda], { verification: 'UNCHECKED' });
+  const oolong = hb(21, '위스키 우롱 하이볼', [whisky, ing('우롱차', '90ml', 'OOLONG')], { verification: 'CHECKED' });
+  assert.deepEqual(match([oolong, basic], sel({ liquors: ['WHISKY'] })).ready.map(h => h.id), [20, 21]);
+});
+test('상표 레시피를 가려낸다', () => {
+  assert.equal(isBrandRecipe(hb(22, '가쿠 하이볼', [ing('산토리 가쿠빈', '45ml', 'WHISKY'), soda])), true);
+  assert.equal(isBrandRecipe(plain), false);
 });
 test('부재료를 안 골랐으면 만들 수 있다고 말하지 않는다', () => {
   assert.equal(resultLabel(3, 0, false), '고른 술로 만드는 3잔');

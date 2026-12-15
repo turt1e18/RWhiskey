@@ -24,6 +24,7 @@ export const VERIFICATION_LABEL: Record<Verification, string> = { CHECKED: "출�
 const ALLERGEN_LABEL: Record<string, string> = { PEACH: "복숭아", NUT: "견과류", CITRUS: "감귤류", COCONUT: "코코넛", DAIRY: "유제품", EGG: "계란", MINT: "민트", CINNAMON: "계피" };
 const RANK: Record<Verification, number> = { CHECKED: 0, PARTIAL: 1, COMPOSITION: 2, UNCHECKED: 3 };
 const FIZZ = ["SODA", "TONIC", "GINGER_ALE", "GINGER_BEER", "COLA", "CIDER", "GRAPEFRUIT_SODA"];
+const PLAIN = new Set(["SODA", "TONIC"]);
 /** 상표가 아닌 위스키 이름. 이 밖의 위스키 묶음 재료를 상표 선택지로 보여 준다. */
 const GENERIC_WHISKY = ["위스키", "버번 위스키", "스카치 위스키", "아이리시 위스키"];
 
@@ -34,6 +35,9 @@ const tags = (h: Highball) => new Set(required(h).flatMap(i => i.allergenTags));
 export function brandsOf(all: Highball[]): string[] {
   return [...new Set(all.flatMap(h => required(h)).filter(i => i.pickGroup === "WHISKY" && !GENERIC_WHISKY.includes(i.name)).map(i => i.name))].sort();
 }
+
+/** 특정 위스키 상표를 쓰는 레시피. 가진 위스키로 대신 만들 수 있다는 안내를 붙일 때 쓴다. */
+export const isBrandRecipe = (h: Highball) => required(h).some(i => i.pickGroup === "WHISKY" && !GENERIC_WHISKY.includes(i.name));
 
 function avoided(h: Highball, avoid: Avoid[]) {
   const t = tags(h);
@@ -59,8 +63,10 @@ export function match(all: Highball[], sel: Selection): { ready: Highball[]; one
     const names = required(h).map(i => i.name);
     return names.some(n => sel.brands.includes(n)) ? 0 : names.some(n => branded.has(n)) ? 2 : 1;
   };
+  // 상표 다음으로는 소다·토닉만 쓰는 '기본' 하이볼을 맛 변형(우롱차 등)보다 앞에 둔다.
+  const classic = (h: Highball) => required(h).every(i => (i.pickGroup ?? "") in LIQUORS || PLAIN.has(i.pickGroup ?? "")) ? 0 : 1;
   const order = (a: Highball, b: Highball) =>
-    brand(a) - brand(b) || RANK[a.verification] - RANK[b.verification] || required(a).length - required(b).length || a.nameKo.localeCompare(b.nameKo, "ko");
+    brand(a) - brand(b) || classic(a) - classic(b) || RANK[a.verification] - RANK[b.verification] || required(a).length - required(b).length || a.nameKo.localeCompare(b.nameKo, "ko");
   return {
     ready: ready.sort(order),
     oneMore: [...missing].map(([group, recipes]) => ({ group, recipes: recipes.sort(order) })).sort((a, b) => b.recipes.length - a.recipes.length),
