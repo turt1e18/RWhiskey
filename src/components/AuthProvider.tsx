@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useAuthStore } from "@/store/authStore";
 import { rememberPath } from "@/lib/loginRedirect";
 import "@/lib/navHistory";
+import { useAchievementSync } from "@/lib/achievementSync";
 
 export default function AuthProvider({
   children
@@ -13,6 +14,7 @@ export default function AuthProvider({
 }) {
   const { fetchUser } = useAuthStore();
 
+  useAchievementSync();
   const pathname = usePathname();
   useEffect(() => { rememberPath(pathname); }, [pathname]);
 

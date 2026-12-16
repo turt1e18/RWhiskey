@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { BookOpen, ChevronRight, PenLine, Sparkles, Wine } from "lucide-react";
+import { BookOpen, ChevronRight, PenLine, Sparkles, Trophy, Wine } from "lucide-react";
 import type { ComponentType } from "react";
 
 export type NotesSection = "verified" | "ai" | "sheet" | "recommended";
@@ -19,6 +19,7 @@ export function NotesMenu({ verified, entries, bare = false }: { verified: boole
         { href: "/notes/mine", title: "내가 쓴 기록", hint: "달력으로 날짜별 기록 보기, 새 기록 쓰기", Icon: PenLine },
         { href: "/notes/likes", title: "좋아요한 글", hint: "라운지에서 좋아요를 누른 다른 이의 기록", Icon: Sparkles },
         { href: "/notes?section=recommended", title: "추천으로 만난 한 잔", hint: "추천받은 위스키와 취향 추천", Icon: Wine },
+        { href: "/achievements", title: "나의 바 기록", hint: "출석과 업적, 단골 등급", Icon: Trophy },
       ]
     : [
         ...(verified ? [{ href: "/notes?section=verified", title: "추천으로 만난 한 잔", hint: "최근 추천과 저장한 시음 기록", Icon: Wine }] : []),

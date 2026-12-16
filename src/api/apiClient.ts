@@ -18,6 +18,9 @@ const BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || '';
  */
 const IS_DEV = process.env.NODE_ENV !== 'production';
 
+/** 상태를 바꾸는 요청이 성공했을 때 창에 보내는 이벤트 이름. */
+export const MUTATED_EVENT = 'rw:api-mutated';
+
 export class ApiResponseError extends Error {
   constructor(public readonly status: number, public readonly data: unknown, message: string) {
     super(message);
@@ -85,6 +88,11 @@ async function apiClient<T>(endpoint: string, options: RequestInit & { timeoutMs
 
     if (IS_DEV) {
       console.log(`[API Response] ${response.status} ${url}`);
+    }
+
+    // 업적 동기화가 기록 변경(노트·좋아요·추천 저장 등)을 듣는다. 로그인·업적 요청 자체는 알리지 않는다.
+    if (response.ok && isMutation && typeof window !== 'undefined' && !/^\/api\/(auth|achievements)\//.test(endpoint)) {
+      window.dispatchEvent(new Event(MUTATED_EVENT));
     }
 
     // 204 No Content 처리

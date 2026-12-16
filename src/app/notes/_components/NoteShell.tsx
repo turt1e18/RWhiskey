@@ -45,6 +45,7 @@ const MENU = [
   { href: "/notes/mine", label: "내가 쓴 기록" },
   { href: "/notes/likes", label: "좋아요한 글" },
   { href: "/notes?section=recommended", label: "추천으로 만난 한 잔" },
+  { href: "/achievements", label: "나의 바 기록" },
 ];
 
 /** 기존 다이어리 왼쪽 가죽 면. 쪽 안내와 이동 메뉴. */

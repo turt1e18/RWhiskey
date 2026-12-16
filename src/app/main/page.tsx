@@ -111,6 +111,12 @@ export default function MainScreen() {
                 >
                   내 노트 보기
                 </Link>
+                <Link
+                  href="/achievements"
+                  className="inline-flex min-h-11 items-center text-sm font-medium px-5 py-2 rounded-full bg-white/10 text-white border border-white/20 hover:bg-white/20 transition-colors shadow-lg"
+                >
+                  내 업적
+                </Link>
                 <LogoutControl
                   layout="row"
                   className="text-sm font-medium px-5 py-2 rounded-full bg-white/5 text-white/70 border border-white/10 hover:bg-white/10 transition-colors"
@@ -252,6 +258,12 @@ export default function MainScreen() {
                   className="w-full py-4 rounded-xl bg-white/10 text-white border border-white/20 text-center font-bold"
                 >
                   내 노트 보기
+                </Link>
+                <Link
+                  href="/achievements"
+                  className="w-full py-4 rounded-xl bg-white/10 text-white border border-white/20 text-center font-bold"
+                >
+                  내 업적
                 </Link>
                 <LogoutControl
                   layout="column"
