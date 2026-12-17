@@ -130,7 +130,7 @@ test.describe("AC 출석·업적", () => {
     await closeNotice(page);
     const menu = page.getByRole("button", { name: "메뉴 열기" });
     if (await menu.isVisible()) await menu.click();
-    await page.getByRole("link", { name: "내 업적" }).filter({ visible: true }).first().click(); // 메인 진입점으로 들어간다
+    await page.getByRole("link", { name: "나의 바 기록" }).filter({ visible: true }).first().click(); // 메인 진입점으로 들어간다
     await expect(page).toHaveURL(/\/achievements$/);
     await expect(page.getByRole("alert").filter({ hasText: "업적을 불러오지 못했어요" })).toBeVisible();
     fail = false;
@@ -207,10 +207,10 @@ test.describe("AC 출석·업적", () => {
     await expect(dialog).toBeHidden();
     // 업적 화면에는 노트·라운지 전환 메뉴를 두지 않고, 왼쪽에 받은·남은 업적 합계를 보인다.
     await expect(page.getByRole("navigation").filter({ hasText: "라운지" })).toHaveCount(0);
-    await expect(page.getByText("받은 업적", { exact: true })).toBeVisible();
-    await expect(page.getByText("남은 업적", { exact: true })).toBeVisible();
+    await expect(page.getByText("받은 단계", { exact: true })).toBeVisible();
+    await expect(page.getByText("남은 단계", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: /숨은 업적/ }).click();
-    await expect(page.getByRole("heading", { name: "???" }).first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: "숨은 업적, 아직 공개되지 않음" }).first()).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow, "가로 넘침").toBeLessThanOrEqual(0);
     for (const b of await page.getByRole("button", { name: /첫걸음|출석|숨은 업적|다시 시도/ }).all()) {

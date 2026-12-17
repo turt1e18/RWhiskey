@@ -12,11 +12,15 @@ import { useAuthStore } from "@/store/authStore";
 const DELAY_MS = 1_200;
 
 export async function syncNow() {
+  // 응답을 기다리는 사이 로그아웃하거나 다른 계정으로 바뀌면 앞 계정의 알림을 보이지 않는다.
+  const owner = useAuthStore.getState().user?.uid ?? null;
+  const stillOwner = () => owner !== null && useAuthStore.getState().user?.uid === owner;
   try {
     const { newlyEarned } = await achievementApi.sync();
-    if (newlyEarned.length === 0) return;
+    if (newlyEarned.length === 0 || !stillOwner()) return;
     // 첫 업적·등급 상승은 축하 창으로, 나머지는 토스트로. 업적판을 못 받으면 토스트로 알린다.
     const board = await achievementApi.board().catch(() => null);
+    if (!stillOwner()) return;
     const party = board && celebration(newlyEarned, board);
     if (party) { window.dispatchEvent(new CustomEvent(CELEBRATE_EVENT, { detail: party })); return; }
     for (const message of earnedMessages(newlyEarned)) {
@@ -25,7 +29,8 @@ export async function syncNow() {
       toast.success(message, here ? undefined : { action: { label: "업적 보기", onClick: () => window.location.assign("/achievements") } });
     }
   } catch {
-    // 업적 알림이 실패해도 하던 일을 막지 않는다. 받은 업적은 다음 동기화 때 다시 알린다.
+    // 업적 알림이 실패해도 하던 일을 막지 않는다. 서버는 응답할 때 알림을 끝낸 것으로 적으므로
+    // 응답을 못 받은 알림은 다시 오지 않는다(최대 한 번). 받은 업적은 업적 화면에 그대로 남는다.
   }
 }
 

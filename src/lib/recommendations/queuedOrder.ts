@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { MUTATED_EVENT } from '../../api/apiClient';
 import { whiskeyV3Api } from '../../api/whiskeyV3Api';
 
 export type QueuePhase = 'WAITING' | 'RUNNING' | 'DONE' | 'UNKNOWN' | 'FULL';
@@ -41,7 +42,11 @@ async function poll() {
     if (mine !== generation || !current) return;
     emit({ ...current, status, operationId: status.operationId ?? current.operationId });
     // 비동기 주문은 서버가 끝났거나(DONE) 기억하지 못하면(UNKNOWN: 재시작 등) 실제 주문 상태를 한 번 확인하게 넘긴다.
-    if (order.async && (status.phase === 'DONE' || status.phase === 'UNKNOWN')) { finish(); return; }
+    if (order.async && (status.phase === 'DONE' || status.phase === 'UNKNOWN')) {
+      // 접수(202) 때는 아직 추천이 끝나지 않았으니, 끝난 지금 업적을 다시 확인하게 한다.
+      if (status.phase === 'DONE' && typeof window !== 'undefined') window.dispatchEvent(new Event(MUTATED_EVENT));
+      finish(); return;
+    }
     // 동기 요청인데 서버가 순번을 모르면(대기열 기능 꺼짐) 더 묻지 않는다.
     if (!order.async && status.phase === 'UNKNOWN') return;
   } catch { /* 일시 오류는 다음 간격에 다시 묻는다. */ }

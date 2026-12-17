@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import type { Celebration } from "@/lib/achievements";
 import { useDialogFocus } from "@/lib/useDialogFocus";
+import { useAuthStore } from "@/store/authStore";
 
 export const CELEBRATE_EVENT = "rw:achievement-celebrate";
 
@@ -17,11 +18,15 @@ const otherDialogOpen = () =>
 export default function AchievementCelebration() {
   const [pending, setPending] = useState<Celebration | null>(null);
   const [shown, setShown] = useState<Celebration | null>(null);
+  const uid = useAuthStore((state) => state.user?.uid ?? null);
   const pathname = usePathname();
   const router = useRouter();
   const here = pathname?.startsWith("/achievements") ?? false;
   const close = () => setShown(null);
   const dialogRef = useDialogFocus<HTMLDivElement>(shown !== null, close);
+
+  // 로그아웃·계정 전환 때 앞 계정의 축하 창을 남기지 않는다.
+  useEffect(() => { setPending(null); setShown(null); }, [uid]);
 
   useEffect(() => {
     const onCelebrate = (event: Event) => setPending((event as CustomEvent<Celebration>).detail);

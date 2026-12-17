@@ -115,7 +115,7 @@ export default function MainScreen() {
                   href="/achievements"
                   className="inline-flex min-h-11 items-center text-sm font-medium px-5 py-2 rounded-full bg-white/10 text-white border border-white/20 hover:bg-white/20 transition-colors shadow-lg"
                 >
-                  내 업적
+                  나의 바 기록
                 </Link>
                 <LogoutControl
                   layout="row"
@@ -263,7 +263,7 @@ export default function MainScreen() {
                   href="/achievements"
                   className="w-full py-4 rounded-xl bg-white/10 text-white border border-white/20 text-center font-bold"
                 >
-                  내 업적
+                  나의 바 기록
                 </Link>
                 <LogoutControl
                   layout="column"
