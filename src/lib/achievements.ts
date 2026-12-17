@@ -52,3 +52,16 @@ export const shortDate = (iso: string) =>
 
 /** 목표가 1 하나뿐인 업적(첫걸음·숨은 업적 등)은 막대·목표 수 없이 받았는지만 보인다. */
 export const isSingle = (view: AchievementView) => view.tiers.length === 1 && view.tiers[0].goal === 1;
+
+export type Celebration = { kind: "first" | "level"; earned: EarnedAchievement[]; level: string; points: number; nextLevel: string | null; toNext: number | null };
+
+/** 계정의 첫 업적이거나 이번에 등급이 올랐으면 축하 모달 내용을, 아니면 null. */
+export function celebration(earned: EarnedAchievement[], board: AchievementBoard): Celebration | null {
+  if (earned.length === 0) return null;
+  const gained = earned.reduce((sum, a) => sum + a.points, 0);
+  const first = board.earnedTiers === earned.length;
+  const levelUp = board.points - gained < board.levelMin;
+  if (!first && !levelUp) return null;
+  const toNext = board.nextLevelMin === null ? null : board.nextLevelMin - board.points;
+  return { kind: levelUp ? "level" : "first", earned, level: board.level, points: board.points, nextLevel: board.nextLevel, toNext };
+}

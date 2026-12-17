@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { AchievementView } from '@/api/achievementApi';
-import { earnedMessages, groupSummary, isSingle, levelProgress, nextGoal, percent, shortDate, sortSoon, tierName } from './achievements';
+import type { AchievementBoard, AchievementView, EarnedAchievement } from '@/api/achievementApi';
+import { celebration, earnedMessages, groupSummary, isSingle, levelProgress, nextGoal, percent, shortDate, sortSoon, tierName } from './achievements';
 
 const view = (key: string, value: number | null, goals: number[], earned = 0, group: AchievementView['group'] = 'NOTE'): AchievementView => ({
   key, group, hidden: group === 'HIDDEN', name: value === null ? null : key, description: null, value, unit: '',
@@ -48,4 +48,20 @@ test('한 번에 받는 업적 구분과 한국 날짜', () => {
   assert.equal(isSingle(view('a', 0, [1, 10])), false);
   assert.equal(isSingle(view('a', 0, [10])), false);
   assert.equal(shortDate('2026-12-16T16:00:00Z'), '2026.12.17'); // 한국 시간 다음 날 01시
+});
+
+const earned = (points: number, name = 'x'): EarnedAchievement => ({ code: name, key: name, name, goal: 1, unit: '', points });
+const board = (points: number, earnedTiers: number, level: string, levelMin: number, nextLevelMin: number | null): AchievementBoard => ({
+  points, level, levelMin, nextLevel: nextLevelMin === null ? null : 'next', nextLevelMin, earnedTiers, totalTiers: 87, currentStreak: 1, longestStreak: 1, achievements: [],
+});
+
+test('축하 모달: 첫 업적, 등급 상승, 보통 업적, 최고 등급', () => {
+  // 첫 로그인: 입장·첫 방문 20점, 등급은 그대로
+  assert.equal(celebration([earned(10, 'a'), earned(10, 'b')], board(20, 2, '첫 손님', 0, 100))?.kind, 'first');
+  // 99점 → 109점: 손님(100) 진입
+  const up = celebration([earned(10)], board(109, 9, '손님', 100, 300));
+  assert.deepEqual(up && { kind: up.kind, level: up.level, nextLevel: up.nextLevel, toNext: up.toNext }, { kind: 'level', level: '손님', nextLevel: 'next', toNext: 191 });
+  assert.equal(celebration([earned(10)], board(130, 10, '손님', 100, 300)), null);
+  assert.equal(celebration([], board(20, 2, '첫 손님', 0, 100)), null);
+  assert.equal(celebration([earned(50)], board(1520, 70, '바의 전설', 1500, null))?.toNext, null);
 });

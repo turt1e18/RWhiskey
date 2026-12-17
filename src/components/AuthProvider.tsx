@@ -6,6 +6,7 @@ import { useAuthStore } from "@/store/authStore";
 import { rememberPath } from "@/lib/loginRedirect";
 import "@/lib/navHistory";
 import { useAchievementSync } from "@/lib/achievementSync";
+import AchievementCelebration from "@/components/AchievementCelebration";
 
 export default function AuthProvider({
   children
@@ -23,5 +24,5 @@ export default function AuthProvider({
     fetchUser();
   }, [fetchUser]);
 
-  return <>{children}</>;
+  return <>{children}<AchievementCelebration /></>;
 }

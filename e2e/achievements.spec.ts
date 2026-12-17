@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { test, expect, request as pwRequest, type Browser, type Page } from "@playwright/test";
 import { BE_URL, newPassword, verifyEmailInSession } from "./support/accounts";
 import { TAG, re, removeEntries, saveNew, warm } from "./support/ui";
@@ -21,6 +22,19 @@ async function freshUser(browser: Browser, project: Record<string, unknown>, tag
 
 const toast = (page: Page, text: string | RegExp) => page.locator("[data-sonner-toast]").filter({ hasText: text });
 
+/** 첫 업적 축하 창을 확인하고 닫는다. 축하 창으로 알린 업적은 토스트로 다시 알리지 않는다. */
+async function closeFirst(page: Page, names: string[] = ["입장"], button = "닫기") {
+  const dialog = page.getByRole("dialog", { name: "첫 업적을 받았어요" });
+  await expect(dialog).toBeVisible({ timeout: 20_000 });
+  for (const name of names) await expect(dialog.getByText(name, { exact: true })).toBeVisible();
+  await expect(toast(page, /업적 달성/)).toHaveCount(0);
+  await dialog.getByRole("button", { name: button }).click();
+  await expect(dialog).toBeHidden();
+}
+
+// 시험 DB에 직접 쓴다(E6 점수 맞추기). 접속 정보는 PGHOST·PGUSER·PGPASSWORD 환경 변수로 받는다.
+const sql = (query: string) => execFileSync(process.env.E2E_PSQL ?? "psql", ["-d", process.env.E2E_DB ?? "rwhiskey_tn_test", "-v", "ON_ERROR_STOP=1", "-tAc", query]).toString().trim();
+
 async function closeNotice(page: Page) {
   const notice = page.getByRole("button", { name: "확인 및 닫기" });
   if (await notice.waitFor({ timeout: 3000 }).then(() => true, () => false)) await notice.click();
@@ -34,11 +48,11 @@ test.describe("AC 출석·업적", () => {
     const sync = page.waitForResponse((r) => r.url().endsWith("/api/achievements/sync"));
     await page.goto("/main");
     expect((await sync).status()).toBe(200);
-    await expect(toast(page, "업적 달성: 입장")).toBeVisible();
-    await expect(toast(page, "업적 달성: 첫 방문")).toBeVisible();
+    // 첫 방문 공지가 먼저 뜨고, 닫으면 축하 창이 뒤따른다.
+    await expect(page.getByRole("dialog", { name: "첫 업적을 받았어요" })).toHaveCount(0);
     await closeNotice(page);
-
-    await page.goto("/achievements");
+    await closeFirst(page, ["입장", "첫 방문"], "업적 보러 가기");
+    await expect(page).toHaveURL(/\/achievements$/);
     await expect(page.getByRole("heading", { name: "나의 바 기록" })).toBeVisible();
     await expect(page.getByRole("button", { name: /첫걸음/ })).toHaveAttribute("aria-pressed", "true");
     const join = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "입장" }) });
@@ -51,6 +65,7 @@ test.describe("AC 출석·업적", () => {
     await expect(page.getByRole("heading", { name: "입장" })).toBeVisible();
     await page.waitForTimeout(2500);
     await expect(toast(page, /업적 달성/)).toHaveCount(0);
+    await expect(page.getByRole("dialog")).toHaveCount(0); // 축하 창도 한 번만
     await ctx.close();
   });
 
@@ -58,7 +73,7 @@ test.describe("AC 출석·업적", () => {
     const { ctx, page } = await freshUser(browser, info.project.use as Record<string, unknown>, "e2");
     const ids: number[] = [];
     await page.goto("/notes/new");
-    await expect(toast(page, "업적 달성: 입장")).toBeVisible();
+    await closeFirst(page);
     await page.getByLabel("위스키 이름").fill(`${TAG} 업적 첫 기록`);
     await page.getByLabel(/한 잔의 메모/).fill(`${TAG} 업적 메모`);
     await saveNew(page, ids);
@@ -84,13 +99,14 @@ test.describe("AC 출석·업적", () => {
     });
     expect(made.ok(), `create status ${made.status()}`).toBeTruthy();
     const entry = (await made.json()) as { id: number };
-    // 글쓴이가 먼저 한 번 방문해 가입·첫 기록 등 4개를 받는다(4개 이상은 한 줄로 묶인다).
+    // 글쓴이가 먼저 한 번 방문해 가입·첫 기록 등을 축하 창으로 받는다.
     await owner.page.goto("/main");
-    await expect(toast(owner.page, "업적 4개를 받았어요")).toBeVisible();
+    await closeNotice(owner.page);
+    await closeFirst(owner.page, ["입장", "첫 기록"]);
 
     const fan = await freshUser(browser, project, "e3f");
     await fan.page.goto(`/notes/lounge/${entry.id}`);
-    await expect(toast(fan.page, "업적 달성: 입장")).toBeVisible();
+    await closeFirst(fan.page);
     const like = fan.page.getByRole("button", { name: new RegExp(re(`${TAG} 업적 공개 글`).source + " 글 .*좋아요") });
     const put = fan.page.waitForResponse((r) => r.url().endsWith(`/api/tasting-entries/${entry.id}/like`) && r.request().method() === "PUT");
     await like.click();
@@ -120,7 +136,40 @@ test.describe("AC 출석·업적", () => {
     fail = false;
     await page.getByRole("button", { name: "다시 시도" }).click();
     await expect(page.getByRole("heading", { name: "입장" })).toBeVisible();
-    await expect(toast(page, "업적 달성: 입장")).toBeVisible(); // 실패 동안 못 알린 업적은 다음 동기화에 알린다
+    // 실패 동안 못 알린 업적은 다음 동기화에 알린다. 업적 화면에서는 [확인] 하나만 둔다.
+    await closeFirst(page, ["입장"], "확인");
+    await ctx.close();
+  });
+
+  test("E6 점수가 등급 기준을 넘으면 등급 상승 축하 창", async ({ browser }, info) => {
+    const { ctx, page } = await freshUser(browser, info.project.use as Record<string, unknown>, "e6");
+    const ids: number[] = [];
+    await page.goto("/notes/new");
+    await closeFirst(page); // 입장·첫 방문 20점
+    // 이미 알린 업적 70점을 시험 DB에 넣어 90점으로 맞춘다(노트로는 받을 수 없는 업적).
+    const uid = Number((await (await page.request.get("/api/auth/me")).json()).uid);
+    sql(`INSERT INTO user_achievement(uid, code, notified_at) VALUES (${uid}, 'COMEBACK:1', now()), (${uid}, 'YEAR_END:1', now()), (${uid}, 'REC_FEEDBACK:10', now())`);
+    await page.getByLabel("위스키 이름").fill(`${TAG} 업적 등급`);
+    await page.getByLabel(/한 잔의 메모/).fill(`${TAG} 등급 메모`);
+    await saveNew(page, ids); // 첫 기록 +10 → 100점, 손님
+    const dialog = page.getByRole("dialog", { name: "등급이 올랐어요" });
+    await expect(dialog).toBeVisible({ timeout: 20_000 });
+    await expect(dialog).toContainText("손님 등급이 되었어요");
+    await expect(dialog.getByText("첫 기록", { exact: true })).toBeVisible();
+    await expect(toast(page, "업적 달성: 첫 기록")).toHaveCount(0);
+    await dialog.getByRole("button", { name: "업적 보러 가기" }).click();
+    await expect(page).toHaveURL(/\/achievements$/);
+    await expect(page.getByText("손님", { exact: true }).first()).toBeVisible();
+    await removeEntries(page.request, ids);
+    await ctx.close();
+  });
+
+  test("E7 업적판을 못 받으면 축하 창 대신 토스트", async ({ browser }, info) => {
+    const { ctx, page } = await freshUser(browser, info.project.use as Record<string, unknown>, "e7");
+    await page.route("**/api/achievements", (route) => route.request().method() === "GET" ? route.fulfill({ status: 503, body: "{}" }) : route.fallback());
+    await page.goto("/notes/new");
+    await expect(toast(page, "업적 달성: 입장")).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("dialog", { name: "첫 업적을 받았어요" })).toHaveCount(0);
     await ctx.close();
   });
 
@@ -133,6 +182,16 @@ test.describe("AC 출석·업적", () => {
 
     const { ctx, page } = await freshUser(browser, info.project.use as Record<string, unknown>, "e5");
     await page.goto("/achievements");
+    const dialog = page.getByRole("dialog", { name: "첫 업적을 받았어요" });
+    await expect(dialog).toBeVisible({ timeout: 20_000 });
+    const card = await dialog.boundingBox();
+    const viewport = page.viewportSize();
+    if (card && viewport) expect(card.x + card.width, "축하 창 가로 넘침").toBeLessThanOrEqual(viewport.width);
+    for (const b of await dialog.getByRole("button").all()) expect((await b.boundingBox())?.height ?? 0, "축하 창 버튼 높이").toBeGreaterThanOrEqual(44);
+    await page.keyboard.press("Tab"); await page.keyboard.press("Tab");
+    expect(await dialog.evaluate((node) => node.contains(document.activeElement)), "Tab이 축하 창 안에 머묾").toBeTruthy();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
     await page.getByRole("button", { name: /숨은 업적/ }).click();
     await expect(page.getByRole("heading", { name: "???" }).first()).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
