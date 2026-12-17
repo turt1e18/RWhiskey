@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { AchievementBoard, AchievementView, EarnedAchievement } from '@/api/achievementApi';
-import { celebration, earnedMessages, groupSummary, isSingle, levelProgress, nextGoal, percent, shortDate, sortSoon, tierName } from './achievements';
+import { celebration, earnedMessages, tierPoints, groupSummary, isSingle, levelProgress, nextGoal, percent, shortDate, sortSoon, tierName } from './achievements';
 
 const view = (key: string, value: number | null, goals: number[], earned = 0, group: AchievementView['group'] = 'NOTE'): AchievementView => ({
   key, group, hidden: group === 'HIDDEN', name: value === null ? null : key, description: null, value, unit: '',
@@ -64,4 +64,8 @@ test('축하 모달: 첫 업적, 등급 상승, 보통 업적, 최고 등급', (
   assert.equal(celebration([earned(10)], board(130, 10, '손님', 100, 300)), null);
   assert.equal(celebration([], board(20, 2, '첫 손님', 0, 100)), null);
   assert.equal(celebration([earned(50)], board(1520, 70, '바의 전설', 1500, null))?.toNext, null);
+});
+
+test('받은 점수와 남은 점수 합', () => {
+  assert.deepEqual(tierPoints([view('a', 12, [1, 10, 30], 2), view('b', 0, [1])]), { earned: 20, left: 20 });
 });

@@ -173,6 +173,19 @@ test.describe("AC 출석·업적", () => {
     await ctx.close();
   });
 
+  test("E8 메인 세 번째 버튼으로 하이볼 바로 가기", async ({ browser }, info) => {
+    const { ctx, page } = await freshUser(browser, info.project.use as Record<string, unknown>, "e8");
+    await page.goto("/main");
+    await closeNotice(page);
+    await closeFirst(page, ["입장"]);
+    const go = page.getByRole("link", { name: "하이볼 보러 가기" }).first();
+    test.skip(!(await go.isVisible()), "하이볼 기능 설정(NEXT_PUBLIC_HIGHBALL_ENABLED)이 꺼져 있음");
+    await go.click();
+    await expect(page).toHaveURL(/\/highball$/);
+    await expect(page.getByRole("heading", { name: "하이볼" }).first()).toBeVisible();
+    await ctx.close();
+  });
+
   test("E5 비로그인 안내, 숨은 업적, 화면 넘침·누름 영역", async ({ browser }, info) => {
     const anon = await browser.newContext({ storageState: { cookies: [], origins: [] } });
     const ap = await anon.newPage();
@@ -192,6 +205,10 @@ test.describe("AC 출석·업적", () => {
     expect(await dialog.evaluate((node) => node.contains(document.activeElement)), "Tab이 축하 창 안에 머묾").toBeTruthy();
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
+    // 업적 화면에는 노트·라운지 전환 메뉴를 두지 않고, 왼쪽에 받은·남은 업적 합계를 보인다.
+    await expect(page.getByRole("navigation").filter({ hasText: "라운지" })).toHaveCount(0);
+    await expect(page.getByText("받은 업적", { exact: true })).toBeVisible();
+    await expect(page.getByText("남은 업적", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: /숨은 업적/ }).click();
     await expect(page.getByRole("heading", { name: "???" }).first()).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

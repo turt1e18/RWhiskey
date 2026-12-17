@@ -72,8 +72,8 @@ function Leather({ lead, menu }: { lead: string; menu: boolean }) {
  * 좁은 화면에서는 표지가 위, 종이가 아래로 쌓인다.
  */
 /** left를 주면 가죽 면에 이동 메뉴 대신 그 내용을 둔다(시음 기록 작성·상세 화면). */
-export function NoteShell({ title, eyebrow = "My Tasting Diary", lead = "오늘의 한 잔을\n새겨 두세요", active = "notes", left, leftPaper = false, menu = true, back, scrollRef, footer, children }:
-  { footer?: ReactNode; menu?: boolean; scrollRef?: Ref<HTMLDivElement>; title: string; eyebrow?: string; lead?: string; active?: "notes" | "lounge" | "scrapbook"; left?: ReactNode; leftPaper?: boolean; back?: { href: string; label: string; up?: boolean }; children: ReactNode }) {
+export function NoteShell({ title, eyebrow = "My Tasting Diary", lead = "오늘의 한 잔을\n새겨 두세요", active = "notes", left, leftPaper = false, menu = true, nav = true, back, scrollRef, footer, children }:
+  { footer?: ReactNode; menu?: boolean; nav?: boolean; scrollRef?: Ref<HTMLDivElement>; title: string; eyebrow?: string; lead?: string; active?: "notes" | "lounge" | "scrapbook"; left?: ReactNode; leftPaper?: boolean; back?: { href: string; label: string; up?: boolean }; children: ReactNode }) {
   // 화면이 바뀌면 틀은 그대로 두고 안쪽만 서서히 바뀐다(모션 줄이기 설정이면 바로 그린다).
   const calm = useReducedMotion();
   const swapIn = (x: number) => ({ initial: calm ? false as const : { opacity: 0, x }, animate: { opacity: 1, x: 0 }, transition: { duration: 0.35, ease: "easeOut" as const } });
@@ -97,7 +97,7 @@ export function NoteShell({ title, eyebrow = "My Tasting Diary", lead = "오늘�
           } />
       </div>
       <BackPill {...back} />
-      <NoteNav active={active} />
+      {nav && <NoteNav active={active} />}
     </div>
   );
 }

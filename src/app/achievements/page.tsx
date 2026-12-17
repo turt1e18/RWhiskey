@@ -3,9 +3,18 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { achievementApi, type AchievementBoard, type AchievementGroup, type AchievementView } from "@/api/achievementApi";
-import { GROUPS, earnedCount, groupSummary, isSingle, levelProgress, nextGoal, percent, shortDate, sortSoon, tierName } from "@/lib/achievements";
+import { GROUPS, earnedCount, tierPoints, groupSummary, isSingle, levelProgress, nextGoal, percent, shortDate, sortSoon, tierName } from "@/lib/achievements";
 import { syncNow } from "@/lib/achievementSync";
 import { NoteShell, useNoteUser } from "../notes/_components/NoteShell";
+
+// 받은 단계는 보석 색으로: 브론즈·실버·골드·플래티넘·다이아. 글자는 종이 위에서 읽히게 짙은 색을 유지한다.
+const TIER_COLORS = [
+  "border-[#a8652a] bg-[#cd7f32]/25 font-semibold",
+  "border-[#7d8086] bg-[#c0c0c8]/40 font-semibold",
+  "border-[#b8901f] bg-[#e6c34a]/35 font-semibold",
+  "border-[#3f8f86] bg-[#bfe5df]/60 font-semibold",
+  "border-[#3aa6c9] bg-[#b9ecfb]/60 font-semibold shadow-[0_0_0_1px_rgba(58,166,201,0.35)]",
+];
 
 const pill = "inline-flex min-h-11 items-center rounded-sm border px-3 font-serif text-sm tracking-wider";
 
@@ -21,6 +30,7 @@ function Bar({ value, label }: { value: number; label: string }) {
 function Summary({ board }: { board: AchievementBoard | null }) {
   if (!board) return <p className="text-sm text-[#fdfbf7]/80">나의 바 기록</p>;
   const toNext = board.nextLevelMin === null ? null : board.nextLevelMin - board.points;
+  const totals = tierPoints(board.achievements);
   return (
     <div className="flex h-full flex-col gap-4 text-[#fdfbf7]/90">
       <div>
@@ -36,15 +46,21 @@ function Summary({ board }: { board: AchievementBoard | null }) {
         </div>
         <p className="text-xs text-[#fdfbf7]/80">{toNext === null ? "가장 높은 등급이에요" : `${board.nextLevel}까지 ${toNext}점`}</p>
       </div>
-      <dl className="grid grid-cols-2 gap-3 border-t border-[#c9a14a]/30 pt-3 text-sm">
-        <div><dt className="text-xs text-[#fdfbf7]/70">전체 달성률</dt>
-          <dd className="font-serif text-xl">{percent(board.earnedTiers, board.totalTiers)}%</dd>
-          <dd className="text-xs text-[#fdfbf7]/70">{board.totalTiers}개 중 {board.earnedTiers}개</dd></div>
-        <div><dt className="text-xs text-[#fdfbf7]/70">연속 방문</dt>
-          <dd className="font-serif text-xl">{board.currentStreak}일</dd>
-          <dd className="text-xs text-[#fdfbf7]/70">가장 길게 {board.longestStreak}일</dd></div>
+      <dl className="grid grid-cols-2 gap-x-3 gap-y-4 border-t border-[#c9a14a]/30 pt-3 text-base">
+        <div><dt className="text-base text-[#fdfbf7]/70">받은 업적</dt>
+          <dd className="font-serif text-3xl text-[#c9a14a]">{board.earnedTiers}개</dd>
+          <dd className="text-sm text-[#fdfbf7]/70">단계 기준</dd></div>
+        <div><dt className="text-base text-[#fdfbf7]/70">남은 업적</dt>
+          <dd className="font-serif text-3xl">{board.totalTiers - board.earnedTiers}개</dd>
+          <dd className="text-sm text-[#fdfbf7]/70">{totals.left.toLocaleString()}점 더 받을 수 있어요</dd></div>
+        <div><dt className="text-base text-[#fdfbf7]/70">전체 달성률</dt>
+          <dd className="font-serif text-3xl">{percent(board.earnedTiers, board.totalTiers)}%</dd>
+          <dd className="text-sm text-[#fdfbf7]/70">전체 {board.totalTiers}단계 기준</dd></div>
+        <div><dt className="text-base text-[#fdfbf7]/70">연속 방문</dt>
+          <dd className="font-serif text-3xl">{board.currentStreak}일</dd>
+          <dd className="text-sm text-[#fdfbf7]/70">가장 길게 {board.longestStreak}일</dd></div>
       </dl>
-      <p className="text-xs leading-5 text-[#fdfbf7]/70">방문은 로그인한 날을, 노트는 쓴 기록을 셉니다. 마신 날이나 양과는 관계없어요.</p>
+      <p className="text-base leading-6 text-[#fdfbf7]/70">방문은 로그인한 날을, 노트는 쓴 기록을 셉니다. 마신 날이나 양과는 관계없어요.</p>
     </div>
   );
 }
@@ -76,7 +92,7 @@ function Card({ view }: { view: AchievementView }) {
       ) : (
         <ul className="mt-2 flex flex-wrap gap-2">
           {view.tiers.map((t, i) => (
-            <li key={t.goal} className={`rounded-sm border px-2 py-1 text-xs ${t.achievedAt ? "border-[#c9a14a] bg-[#c9a14a]/20" : "border-dashed border-[#3e2616]/40 text-[#3e2616]/75"}`}>
+            <li key={t.goal} className={`rounded-sm border px-2 py-1 text-xs ${t.achievedAt ? TIER_COLORS[i] ?? TIER_COLORS[2] : "border-dashed border-[#3e2616]/40 text-[#3e2616]/75"}`}>
               {t.achievedAt ? "받음" : "목표"} · {tierName(view, i)} {t.goal}{unit} · +{t.points}점
               {t.achievedAt && <> · {shortDate(t.achievedAt)}</>}
               {rarity(t.rarity)}
@@ -104,7 +120,7 @@ export default function AchievementsPage() {
 
   const views = board ? sortSoon(board.achievements.filter((v) => v.group === group && (!earnedOnly || earnedCount(v) > 0))) : [];
   return (
-    <NoteShell title="나의 바 기록" eyebrow="출석과 업적" left={<Summary board={board} />}
+    <NoteShell title="나의 바 기록" eyebrow="출석과 업적" nav={false} left={<Summary board={board} />}
       back={{ href: "/main", label: "← 메인으로" }}>
       {!ready ? <p role="status" className="mt-6 text-sm">불러오는 중…</p>
         : uid === null ? (

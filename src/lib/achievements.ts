@@ -31,6 +31,13 @@ export function groupSummary(views: AchievementView[], group: AchievementGroup) 
   return { earned: tiers.filter((t) => t.achievedAt).length, total: tiers.length };
 }
 
+/** 받은 단계와 남은 단계의 점수 합. */
+export function tierPoints(views: AchievementView[]) {
+  const tiers = views.flatMap((v) => v.tiers);
+  const earned = tiers.filter((t) => t.achievedAt).reduce((sum, t) => sum + t.points, 0);
+  return { earned, left: tiers.reduce((sum, t) => sum + t.points, 0) - earned };
+}
+
 /** 0~100, 소수점 버림. 분모가 0이면 0. */
 export const percent = (part: number, whole: number) => whole > 0 ? Math.floor((part * 100) / whole) : 0;
 

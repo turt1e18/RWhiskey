@@ -335,6 +335,7 @@ export default function MainScreen() {
                 route={2}
                 variant="secondary"
               />
+              {HIGHBALL_NAV && <MainRouterButton text="하이볼 보러 가기" route={3} variant="ghost" />}
             </div>
           </div>
 
@@ -532,6 +533,7 @@ export default function MainScreen() {
             <div className="flex flex-col w-full max-w-[27.5rem] gap-3 md:gap-4">
               <MainRouterButton text="위스키 추천 받기" route={1} variant="primary" />
               <MainRouterButton text="칵테일 추천 받기" route={2} variant="secondary" />
+              {HIGHBALL_NAV && <MainRouterButton text="하이볼 보러 가기" route={3} variant="ghost" />}
             </div>
 
             {isAuthenticated ? (
