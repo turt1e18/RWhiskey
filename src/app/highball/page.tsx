@@ -6,6 +6,7 @@ import { PaperPage } from "@/components/PaperPage";
 import { rememberPath } from "@/lib/loginRedirect";
 import { ApiResponseError } from "@/api/apiClient";
 import { useAuthStore } from "@/store/authStore";
+import { HOMEBAR_ENABLED } from "@/lib/homebar/homebar";
 import { AVOID, brandsOf, emptySelection, isBrandRecipe, LIQUORS, match, MIXERS, parseAvoid, recommend, resultLabel, TASTES, type Avoid, type Highball, type Selection, type Taste } from "@/lib/highball/match";
 import HighballList from "./_components/HighballList";
 import ResultBar from "./_components/ResultBar";
@@ -78,6 +79,7 @@ export default function HighballPage() {
       {!all && !error && <p role="status" className="text-sm">불러오는 중…</p>}
       {all && <div className="flex flex-col gap-6">
         <h2 className="-mt-4 font-serif text-lg font-bold">오늘 뭐로 만들까요?</h2>
+        {HOMEBAR_ENABLED && <Link href="/homebar" className="-mt-6 inline-flex min-h-11 items-center self-start text-sm underline underline-offset-2">가진 재료를 저장해 두려면 내 홈바로 →</Link>}
         <div className="flex flex-col gap-2">
           <Chips big label="가진 술" options={options(MAIN_LIQUORS, LIQUORS)} selected={sel.liquors} onToggle={v => toggle("liquors", v)} />
           <div className="flex gap-4">

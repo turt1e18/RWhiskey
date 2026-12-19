@@ -78,6 +78,7 @@ export default function CocktailScreen() {
                 dataPromise={dataPromise}
                 experienceLevel={request.experienceLevel}
                 dislikes={request.dislikes}
+                homeBarOnly={request.homeBarOnly}
               />
             )}
           </Suspense>

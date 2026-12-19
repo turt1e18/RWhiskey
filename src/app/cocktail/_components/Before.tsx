@@ -6,6 +6,8 @@ import { useState, useMemo, useEffect, Dispatch, SetStateAction } from "react";
 import { cocktailLoadingMessages } from "./cocktailLoadingMessages";
 import { runRecommendation } from "./runRecommendation";
 import { useCatalogEnabled } from "./CatalogFlag";
+import HomeBarSwitch from "./HomeBarSwitch";
+import { HOMEBAR_ENABLED } from "@/lib/homebar/homebar";
 import WhiskeyLoader from "@/components/WhiskeyLoader";
 import { CocktailRecommendationRequest, CocktailStrength } from "@/type/CocktailInterface";
 import type { CocktailDataInterface } from "@/type/CocktailDataInterface";
@@ -80,7 +82,9 @@ export default function BeforeScreen(props: BeforeScreenProps) {
     setTried(didTry);
     setRequest(prev => ({ ...prev, experienceLevel: prev.experienceLevel === 'home_bar' ? 'home_bar' : didTry ? 'experienced' : 'beginner' }));
   };
-  const choosePlace = (home: boolean) => setRequest(prev => ({ ...prev, experienceLevel: home ? 'home_bar' : tried ? 'experienced' : 'beginner' }));
+  const choosePlace = (home: boolean) => setRequest(prev => ({ ...prev, experienceLevel: home ? 'home_bar' : tried ? 'experienced' : 'beginner', homeBarOnly: home && prev.homeBarOnly }));
+  // 저장한 재료 안에서 고르므로 따로 적는 보틀은 쓰지 않는다.
+  const chooseHomeBarOnly = (on: boolean) => setRequest(prev => ({ ...prev, homeBarOnly: on, baseSpirit: on && prev.baseSpirit === "기타(바틀지정)" ? "상관없음" : prev.baseSpirit }));
 
   const todayStr = useMemo(() => {
     const d = new Date();
@@ -302,6 +306,9 @@ export default function BeforeScreen(props: BeforeScreenProps) {
                     <ChoiceButton selected={!atHome} onClick={() => choosePlace(false)} label="바에서 주문할래요" />
                     <ChoiceButton selected={atHome} onClick={() => choosePlace(true)} label="집에서 만들래요" hint="재료와 만드는 법까지 알려 드려요" />
                   </div>
+                  {HOMEBAR_ENABLED && catalog && atHome && isAuthenticated && (
+                    <HomeBarSwitch nonAlcoholic={request.isNonAlcoholic} checked={request.homeBarOnly === true} onChange={chooseHomeBarOnly} onLeave={() => saveDraft()} />
+                  )}
                 </section>
                 <section className="font-sans">
                   <h2 className="text-base font-bold text-stone-800 mb-4 flex items-center gap-2 font-sans">
@@ -348,7 +355,7 @@ export default function BeforeScreen(props: BeforeScreenProps) {
                         {spirit}
                       </button>
                     ))}
-                    {request.experienceLevel === 'home_bar' && (
+                    {request.experienceLevel === 'home_bar' && !request.homeBarOnly && (
                       <button
                         onClick={() => setRequest(prev => ({ ...prev, baseSpirit: "기타(바틀지정)" }))}
                         aria-pressed={request.baseSpirit === "기타(바틀지정)"}

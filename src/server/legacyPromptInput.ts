@@ -16,6 +16,7 @@ export function validLegacyPromptInput(input: Record<string, unknown>): boolean 
   const d = input.data as Record<string, unknown>;
   return LEVELS.includes(d.experienceLevel as string) &&
     (d.isNonAlcoholic == null || typeof d.isNonAlcoholic === "boolean") &&
+    (d.homeBarOnly == null || typeof d.homeBarOnly === "boolean") &&
     (d.carbonation == null || typeof d.carbonation === "boolean") &&
     (d.strength == null || STRENGTHS.includes(d.strength as string)) &&
     list(d.preferredTaste, 10, 30) && list(d.dislikes, 10, 40) &&

@@ -15,6 +15,7 @@ export interface CocktailRecommendationRequest {
   baseSpirit: string;            // 기주 (무알콜이 아니면 누구나 선택 가능, 기본 '상관없음')
   strength?: CocktailStrength | null;  // 도수 구간 (null/없음 = 상관없음, 무알콜이면 쓰지 않음)
   excludeIds?: number[];         // '다른 한 잔' 요청에서 이미 보여 준 레시피 id
+  homeBarOnly?: boolean;         // 저장해 둔 홈바 재료로 만들 수 있는 칵테일만 (집에서 만들 때만)
 }
 
 // 2. FE Output Interface (응답 데이터)

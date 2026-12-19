@@ -17,6 +17,8 @@ async function geminiFailure(res: Response) {
   const code = (await res.json().catch(() => null))?.code;
   if (code === "DAILY_LIMITED") return new Error(DAILY_LIMIT_MESSAGE);
   if (code === "NO_MORE_COCKTAILS") return new Error("조건에 맞는 다른 칵테일이 더 없어요. 조건을 바꿔 보세요.");
+  if (code === "HOMEBAR_NO_MATCH") return new Error("가진 재료로 만들 수 있는 칵테일 중에 조건에 맞는 것이 없어요. 피하고 싶은 재료를 줄이거나 홈바에 재료를 더해 보세요. 횟수는 쓰지 않았어요.");
+  if (code === "HOMEBAR_UNAVAILABLE") return new Error("내 홈바를 확인하지 못해 추천하지 않았어요. 횟수는 쓰지 않았어요. 잠시 뒤에 다시 시도해 주세요.");
   if (code === "RATE_LIMITED") return new Error("요청이 너무 잦아요. 잠시 뒤에 다시 시도해 주세요.");
   if (res.status === 401 || res.status === 403) return new Error(LOGIN_REQUIRED_MESSAGE);
   return new Error("추천을 가져오는 중 문제가 생겼어요. 잠시 뒤에 다시 시도해 주세요.");

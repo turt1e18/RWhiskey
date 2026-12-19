@@ -14,6 +14,7 @@ export async function runRecommendation(request: CocktailRecommendationRequest, 
     ...request,
     baseSpirit,
     strength: hasBase ? request.strength ?? null : null,
+    homeBarOnly: (request.homeBarOnly && request.experienceLevel === "home_bar") || undefined,
     excludeIds: excludeIds.length > 0 ? excludeIds : undefined,
   };
   const { getCocktailRecommendation } = await import("@/api/recommendationService");

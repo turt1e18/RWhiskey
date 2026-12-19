@@ -1,4 +1,6 @@
 // 칵테일 카탈로그 경로(기능 플래그 COCKTAIL_CATALOG_ENABLED=true일 때만). BE가 고른 검수된 후보 안에서만 Gemini가 고른다.
+import { LegacyProviderFailure } from "./legacyProviderGuard";
+
 export interface CatalogCandidate { id: number; nameKo: string; nameEn?: string | null; baseSpirit: string; abvPercent: number; carbonated: boolean; tasteTags: string[] }
 export interface CatalogCandidates { candidates: CatalogCandidate[]; relaxed: string[]; unverifiedDislikes: string[] }
 export interface CatalogRecipe { id: number; nameKo: string; nameEn?: string | null; image?: { url: string; sourceUrl: string; author: string; license: string } | null; baseSpirit: string; abv: string; foodPairing?: string | null; checkList: string[]; method: string[]; bartenderNote?: string | null }
@@ -24,13 +26,19 @@ async function backend<T>(req: Request, path: string, init?: RequestInit): Promi
   } catch { return null; }
 }
 
-/** 후보를 못 얻으면 null → 호출한 쪽이 기존 경로로 돌아간다. */
-export async function fetchCandidates(req: Request, d: Record<string, unknown>): Promise<CatalogCandidates | null> {
-  const found = await backend<CatalogCandidates>(req, "/api/cocktails/catalog/candidates", {
+const requestCandidates = (req: Request, d: Record<string, unknown>) =>
+  backend<CatalogCandidates>(req, "/api/cocktails/catalog/candidates", {
     method: "POST",
-    body: JSON.stringify({ isNonAlcoholic: d.isNonAlcoholic === true, preferredTaste: d.preferredTaste ?? [], carbonation: d.carbonation ?? null, dislikes: d.dislikes ?? [], baseSpirit: d.baseSpirit ?? null, strength: typeof d.strength === "string" && !d.isNonAlcoholic ? d.strength.toUpperCase() : null, excludeIds: Array.isArray(d.excludeIds) ? d.excludeIds.filter((x) => Number.isInteger(x)) : [] }),
+    body: JSON.stringify({ isNonAlcoholic: d.isNonAlcoholic === true, preferredTaste: d.preferredTaste ?? [], carbonation: d.carbonation ?? null, dislikes: d.dislikes ?? [], baseSpirit: d.baseSpirit ?? null, strength: typeof d.strength === "string" && !d.isNonAlcoholic ? d.strength.toUpperCase() : null, excludeIds: Array.isArray(d.excludeIds) ? d.excludeIds.filter((x) => Number.isInteger(x)) : [], homeBarOnly: d.homeBarOnly === true }),
   });
-  return found && found.candidates.length > 0 ? found : null;
+
+/** 후보를 못 얻으면 null → 호출한 쪽이 기존 경로로 돌아간다. "내 홈바 재료로만"이면 가진 재료를 지킬 수 없으므로 돌아가지 않고 실패한다. */
+export async function fetchCandidates(req: Request, d: Record<string, unknown>): Promise<CatalogCandidates | null> {
+  const found = catalogEnabled() ? await requestCandidates(req, d) : null;
+  if (found && found.candidates.length > 0) return found;
+  if (d.homeBarOnly !== true) return null;
+  if (!found) throw new LegacyProviderFailure("HOMEBAR_UNAVAILABLE", 503);
+  throw new LegacyProviderFailure(Array.isArray(d.excludeIds) && d.excludeIds.length > 0 ? "NO_MORE_COCKTAILS" : "HOMEBAR_NO_MATCH", 409);
 }
 
 export const fetchRecipe = (req: Request, id: number) => backend<CatalogRecipe>(req, `/api/cocktails/catalog/${id}`);

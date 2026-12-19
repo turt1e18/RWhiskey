@@ -10,6 +10,7 @@ import NoticeModal from "./_components/NoticeModal";
 import HowToOrder from "./_components/HowToOrder";
 import sampleBottle from "./_components/sample-bottle.webp";
 import { useAuthStore } from "@/store/authStore";
+import { HOMEBAR_ENABLED } from "@/lib/homebar/homebar";
 import LogoutControl from "./_components/LogoutControl";
 
 // Wiki in the main menu only once enough articles are public (design Q3); term links follow published slugs instead.
@@ -78,6 +79,11 @@ export default function MainScreen() {
             {HIGHBALL_NAV && (
               <Link href="/highball" className="text-sm font-medium text-white/80 hover:text-[#ffb247] transition-colors">
                 하이볼
+              </Link>
+            )}
+            {HOMEBAR_ENABLED && isAuthenticated && (
+              <Link href="/homebar" className="text-sm font-medium text-white/80 hover:text-[#ffb247] transition-colors">
+                내 홈바
               </Link>
             )}
             {WIKI_NAV && (
@@ -225,6 +231,11 @@ export default function MainScreen() {
             {HIGHBALL_NAV && (
               <Link href="/highball" onClick={() => setIsMenuOpen(false)} className="text-xl font-medium text-white/90 hover:text-[#ffb247]">
                 하이볼
+              </Link>
+            )}
+            {HOMEBAR_ENABLED && isAuthenticated && (
+              <Link href="/homebar" onClick={() => setIsMenuOpen(false)} className="text-xl font-medium text-white/90 hover:text-[#ffb247]">
+                내 홈바 (재료 체크)
               </Link>
             )}
             {WIKI_NAV && (

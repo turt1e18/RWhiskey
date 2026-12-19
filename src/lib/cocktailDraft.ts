@@ -26,6 +26,7 @@ export function takeCocktailDraft(): CocktailDraft | null {
       r && ["beginner", "experienced", "home_bar"].includes(r.experienceLevel) &&
       typeof r.isNonAlcoholic === "boolean" && (r.carbonation === null || typeof r.carbonation === "boolean") &&
       isStrings(r.preferredTaste) && isStrings(r.dislikes) &&
+      (r.homeBarOnly === undefined || typeof r.homeBarOnly === "boolean") &&
       typeof r.currentMood === "string" && typeof r.baseSpirit === "string" &&
       typeof d.customBottle === "string";
     return ok ? (d as CocktailDraft) : null;

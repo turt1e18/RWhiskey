@@ -272,7 +272,7 @@ ${
 [OUTPUT FORMAT]
 Return the result STRICTLY adhering to the provided JSON schema. Ensure all generated text values are exclusively in Korean as requested in the schema descriptions.`;
       // 카탈로그 경로: 검수된 후보 안에서만 고르게 한다(후보를 못 얻으면 위의 기존 프롬프트로 진행).
-      catalogFound = catalogEnabled() ? await fetchCandidates(req, data) : null;
+      catalogFound = await fetchCandidates(req, data);
       if (catalogFound) finalPrompt = catalogPrompt(data, catalogFound);
       // '다른 한 잔': 이미 보여 준 레시피를 빼고 남은 후보가 없으면 자유 생성으로 넘어가지 않고 알린다(횟수는 되돌린다).
       else if (catalogEnabled() && Array.isArray(data.excludeIds) && data.excludeIds.length > 0) throw new LegacyProviderFailure("NO_MORE_COCKTAILS", 409);

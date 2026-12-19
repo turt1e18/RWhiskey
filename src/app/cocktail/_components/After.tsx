@@ -19,13 +19,15 @@ interface AfterScreenProps {
   dataPromise: Promise<CocktailDataInterface>;
   experienceLevel: ExperienceLevel;
   dislikes: string[];
+  /** 저장해 둔 홈바 재료 안에서 고른 결과인지. */
+  homeBarOnly?: boolean;
   /** 주문서에서 막 받은 결과에서만 넘긴다(저장된 결과 다시 보기에서는 없다). */
   onAnother?: () => void;
   anotherError?: string | null;
 }
 
 export default function AfterScreen(props: AfterScreenProps) {
-  const { onEdit, dataPromise, experienceLevel, dislikes, onAnother, anotherError } = props;
+  const { onEdit, dataPromise, experienceLevel, dislikes, homeBarOnly, onAnother, anotherError } = props;
   const resultData = use(dataPromise);
 
   // 저장된 결과는 주문한 날짜(orderDate), 방금 받은 결과는 오늘 날짜를 찍는다.
@@ -89,6 +91,7 @@ export default function AfterScreen(props: AfterScreenProps) {
           <div className="flex flex-col items-center mb-6 leading-tight">
             <h1 className="font-sans font-bold text-xl md:text-2xl text-center text-black">{nameKo}</h1>
             {nameEn && <p className="mt-1 font-sans text-sm italic text-center text-stone-700">{nameEn}</p>}
+            {homeBarOnly && <p className="mt-2 rounded-full border border-[#4a3728]/40 px-3 py-1 text-xs font-medium text-stone-800">내 홈바 재료로 골랐어요</p>}
           </div>
 
           {/* 이름 바로 아래에 고른 이유와 핵심 정보(기주·도수)를 둔다. */}
