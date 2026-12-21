@@ -7,7 +7,7 @@ import { cocktailLoadingMessages } from "./cocktailLoadingMessages";
 import { runRecommendation } from "./runRecommendation";
 import { useCatalogEnabled } from "./CatalogFlag";
 import HomeBarSwitch from "./HomeBarSwitch";
-import { HOMEBAR_ENABLED } from "@/lib/homebar/homebar";
+import { DISLIKES, HOMEBAR_ENABLED } from "@/lib/homebar/homebar";
 import WhiskeyLoader from "@/components/WhiskeyLoader";
 import { CocktailRecommendationRequest, CocktailStrength } from "@/type/CocktailInterface";
 import type { CocktailDataInterface } from "@/type/CocktailDataInterface";
@@ -61,7 +61,7 @@ export default function BeforeScreen(props: BeforeScreenProps) {
     "탄닌감 (Tannic)"
   ];
   const baseSpiritOptions = ["진", "보드카", "럼", "데킬라", "위스키", "브랜디", "와인", "리큐르", "상관없음"];
-  const commonDislikes = ["민트", "오이", "계란 흰자", "시나몬", "고수", "올리브", "견과류", "유제품", "코코넛"];
+  const commonDislikes = Object.keys(DISLIKES);
 
   // 기주 선택은 무알콜일 때만 숨으므로, 보이지 않을 때 번호가 비지 않게 센다.
   const hasBase = !request.isNonAlcoholic;

@@ -7,6 +7,7 @@
 import { use, useMemo } from "react";
 import Link from "next/link";
 import { NOTES_V2 } from "@/lib/notes/flag";
+import { safePairing } from "@/lib/safePairing";
 import { sourceNoteHref } from "@/lib/notes/entryDraft";
 import RecommendationSearchImage from "@/components/recommendations/RecommendationSearchImage";
 import CocktailFeedbackPanel from "./CocktailFeedbackPanel";
@@ -16,6 +17,7 @@ import { ExperienceLevel } from "@/type/CocktailInterface";
 
 interface AfterScreenProps {
   onEdit: () => void;
+  editLabel?: string;
   dataPromise: Promise<CocktailDataInterface>;
   experienceLevel: ExperienceLevel;
   dislikes: string[];
@@ -27,7 +29,7 @@ interface AfterScreenProps {
 }
 
 export default function AfterScreen(props: AfterScreenProps) {
-  const { onEdit, dataPromise, experienceLevel, dislikes, homeBarOnly, onAnother, anotherError } = props;
+  const { onEdit, editLabel = "조건 바꾸기", dataPromise, experienceLevel, dislikes, homeBarOnly, onAnother, anotherError } = props;
   const resultData = use(dataPromise);
 
   // 저장된 결과는 주문한 날짜(orderDate), 방금 받은 결과는 오늘 날짜를 찍는다.
@@ -40,6 +42,7 @@ export default function AfterScreen(props: AfterScreenProps) {
 
   // 주문서에서 고른 기피 재료 중 재료 목록으로 걸러낸 것과 걸러내지 못한 것(직접 적은 재료)을 나눈다.
   const unchecked = resultData?.unverifiedDislikes ?? [];
+  const pairing = safePairing(resultData?.foodName, dislikes);
   const checked = dislikes.filter((d) => !unchecked.includes(d));
 
   // "마이 타이 (Mai Tai)"처럼 한글과 영문이 한 줄에 섞이면 글꼴이 달라 보여 나눠 보여 준다.
@@ -58,7 +61,7 @@ export default function AfterScreen(props: AfterScreenProps) {
           <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M15 19l-7-7 7-7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5"></path>
           </svg>
-          <span className="text-sm font-light">조건 바꾸기</span>
+          <span className="text-sm font-light">{editLabel}</span>
         </button>
       </nav>
 
@@ -178,7 +181,8 @@ export default function AfterScreen(props: AfterScreenProps) {
 
           <div className="w-full border-t border-[#4a3728]/25 pt-4 mb-6 text-left">
             <h2 className="text-xs font-bold text-stone-800 uppercase tracking-widest mb-2">추천 안주</h2>
-            <p className="text-[13px] leading-relaxed text-black font-medium">{resultData?.foodName}</p>
+            <p className="text-[13px] leading-relaxed text-black font-medium">{pairing || (dislikes.length > 0 ? "못 먹는 것을 빼고 나니 권할 안주가 없어요." : "")}</p>
+            {pairing && dislikes.length > 0 && <p className="mt-1 text-xs text-stone-700">못 먹는 것이 든 안주는 뺐어요. 안주에 든 재료도 한 번 더 확인하세요.</p>}
           </div>
 
           {experienceLevel === "home_bar" && (

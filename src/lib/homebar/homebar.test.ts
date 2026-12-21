@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { allergens, byTaste, matchesTaste, optionsFor, recommendableCount, SECTIONS, TASTES, type BarRecipe, type Taste } from "./homebar";
+import { allergens, byTaste, cleanName, DISLIKES, itemCount, kindsFor, matchesTaste, optionsFor, recommendableCount, SECTIONS, TASTES, withoutDisliked, type BarRecipe, type Taste } from "./homebar";
 
 const recipe = (id: number, tasteTags: string[], extra: Partial<BarRecipe> = {}): BarRecipe => ({
-  id, nameKo: `r${id}`, highball: false, recommendable: true, abvPercent: 10, verification: null, tasteTags, methodSteps: [], bartenderNote: null, ingredients: [], ...extra,
+  id, nameKo: `r${id}`, highball: false, recommendable: true, abvPercent: 10, verification: null, tasteTags, methodSteps: [], bartenderNote: null, ingredients: [], swaps: [], ...extra,
 });
 
 test("맛은 순서만 바꾸고 레시피를 빼지 않는다", () => {
@@ -26,8 +26,31 @@ test("재료는 분류로 나누고, 검색하면 모든 분류에서 띄어쓰�
   assert.deepEqual(SECTIONS.flatMap(s => s.categories).sort(), ["GARNISH", "JUICE", "LIQUEUR", "MIXER", "OTHER", "SPIRIT", "SYRUP"]);
 });
 
-test("추천 가능한 수는 하이볼 전용을 빼고 알코올 선택에 맞춘다", () => {
-  const bar = { ingredients: [], owned: [], oneMore: [], ready: [recipe(1, []), recipe(2, [], { recommendable: false, highball: true }), recipe(3, [], { abvPercent: 0 })] };
+test("직접 적은 술: 이름을 정리하고, 종류에는 술만 상표 없이 나온다", () => {
+  assert.equal(cleanName(" 봄베이\u00a0 사파이어\u200b\u0000 "), "봄베이 사파이어");
+  assert.equal(cleanName("\u200b \n"), "");
+  const all = [{ id: 1, name: "진", category: "SPIRIT" }, { id: 2, name: "제임슨", category: "SPIRIT" }, { id: 3, name: "커피 리큐르", category: "LIQUEUR" }, { id: 4, name: "소다수", category: "MIXER" }];
+  assert.deepEqual(kindsFor(all).map(g => [g.title, g.options.map(o => o.id)]), [["술", [1]], ["리큐르", [3]]]);
+  assert.equal(itemCount({ owned: [1], bottles: [{ name: "지평 막걸리", ingredientId: null }] }), 2);
+});
+
+test("못 먹는 것: 성분 표시나 이름에 있으면 선택 재료라도 빼고, 빈 묶음은 남기지 않는다", () => {
+  const ing = (name: string, allergenTags: string[], optional = false) => ({ id: 1, name, amountText: "1", optional, allergenTags });
+  const nut = recipe(1, [], { ingredients: [ing("오르지 시럽", ["NUT"])] });
+  const egg = recipe(2, [], { ingredients: [ing("계란 노른자", ["EGG"], true)] });
+  const named = recipe(3, [], { ingredients: [ing("고수 잎", [])] });
+  const plain = recipe(4, [], { ingredients: [ing("진", ["ALCOHOL"])] });
+  const bar = { ingredients: [], owned: [], bottles: [], ready: [nut, egg, named, plain], oneMore: [{ name: "오르지 시럽", recipes: [nut] }, { name: "진", recipes: [plain, egg] }] };
+  const left = (d: string[]) => withoutDisliked(bar, d).ready.map(r => r.id);
+  assert.deepEqual(left([]), [1, 2, 3, 4]);
+  assert.deepEqual(left(["견과류"]), [2, 3, 4]);
+  assert.deepEqual(left(["계란 흰자", "고수"]), [1, 4]);
+  assert.deepEqual(withoutDisliked(bar, ["견과류", "계란 흰자"]).oneMore.map(g => [g.name, g.recipes.map(r => r.id)]), [["진", [4]]]);
+  assert.deepEqual(Object.keys(DISLIKES), ["민트", "오이", "계란 흰자", "시나몬", "고수", "올리브", "견과류", "유제품", "코코넛"]);
+});
+
+test("추천 가능한 수는 하이볼 전용과 비슷한 술로 만드는 잔을 빼고 알코올 선택에 맞춘다", () => {
+  const bar = { ingredients: [], owned: [], bottles: [], oneMore: [], ready: [recipe(1, []), recipe(2, [], { recommendable: false, highball: true }), recipe(3, [], { abvPercent: 0 }), recipe(4, [], { swaps: [{ need: "버번 위스키", use: "위스키" }] })] };
   assert.equal(recommendableCount(bar, false), 1);
   assert.equal(recommendableCount(bar, true), 1);
 });

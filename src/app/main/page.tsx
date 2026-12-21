@@ -17,6 +17,11 @@ import LogoutControl from "./_components/LogoutControl";
 const WIKI_NAV = process.env.NEXT_PUBLIC_WIKI_ENABLED === "true";
 const HIGHBALL_NAV = process.env.NEXT_PUBLIC_HIGHBALL_ENABLED === "true";
 
+const DrinkAtHome = () => <>
+  {HOMEBAR_ENABLED && <MainRouterButton text="집에 있는 술로 만들기" route={4} variant="ghost" />}
+  {HIGHBALL_NAV && <MainRouterButton text="하이볼 레시피 찾기" route={3} variant="ghost" />}
+</>;
+
 export default function MainScreen() {
   const { isAuthenticated, user } = useAuthStore();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -346,7 +351,7 @@ export default function MainScreen() {
                 route={2}
                 variant="secondary"
               />
-              {HIGHBALL_NAV && <MainRouterButton text="하이볼 보러 가기" route={3} variant="ghost" />}
+              <DrinkAtHome />
             </div>
           </div>
 
@@ -544,7 +549,7 @@ export default function MainScreen() {
             <div className="flex flex-col w-full max-w-[27.5rem] gap-3 md:gap-4">
               <MainRouterButton text="위스키 추천 받기" route={1} variant="primary" />
               <MainRouterButton text="칵테일 추천 받기" route={2} variant="secondary" />
-              {HIGHBALL_NAV && <MainRouterButton text="하이볼 보러 가기" route={3} variant="ghost" />}
+              <DrinkAtHome />
             </div>
 
             {isAuthenticated ? (

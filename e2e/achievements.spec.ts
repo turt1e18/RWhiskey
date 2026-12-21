@@ -173,12 +173,12 @@ test.describe("AC 출석·업적", () => {
     await ctx.close();
   });
 
-  test("E8 메인 세 번째 버튼으로 하이볼 바로 가기", async ({ browser }, info) => {
+  test("E8 메인 버튼으로 하이볼 바로 가기", async ({ browser }, info) => {
     const { ctx, page } = await freshUser(browser, info.project.use as Record<string, unknown>, "e8");
     await page.goto("/main");
     await closeNotice(page);
     await closeFirst(page, ["입장"]);
-    const go = page.getByRole("link", { name: "하이볼 보러 가기" }).first();
+    const go = page.getByRole("link", { name: "하이볼 레시피 찾기" }).first();
     test.skip(!(await go.isVisible()), "하이볼 기능 설정(NEXT_PUBLIC_HIGHBALL_ENABLED)이 꺼져 있음");
     await go.click();
     await expect(page).toHaveURL(/\/highball$/);

@@ -7,7 +7,7 @@ type MainRouterButtonProps = MainRouter & {
 
 export default function MainRouterButton(props: MainRouterButtonProps) {
   // route 값에 따라 이동할 주소
-  const href = props.route === 1 ? "/mood/verified" : props.route === 3 ? "/highball" : "/cocktail";
+  const href = props.route === 1 ? "/mood/verified" : props.route === 3 ? "/highball" : props.route === 4 ? "/homebar" : "/cocktail";
 
   // 버튼 종류별 스타일 분기
   function getButtonStyle(variant?: "primary" | "secondary" | "ghost") {
