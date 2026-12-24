@@ -60,7 +60,7 @@ export default function BeforeScreen(props: BeforeScreenProps) {
     "스파이시한 (Spicy)", 
     "탄닌감 (Tannic)"
   ];
-  const baseSpiritOptions = ["진", "보드카", "럼", "데킬라", "위스키", "브랜디", "와인", "리큐르", "상관없음"];
+  const baseSpiritOptions = ["진", "보드카", "럼", "데킬라", "위스키", "브랜디", "와인", "리큐르", "소주", "전통주", "맥주", "상관없음"];
   const commonDislikes = Object.keys(DISLIKES);
 
   // 기주 선택은 무알콜일 때만 숨으므로, 보이지 않을 때 번호가 비지 않게 센다.
