@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useDialogFocus } from "@/lib/useDialogFocus";
+import { GlassWater, House, type LucideIcon } from "lucide-react";
 import RWhiskeyLogo from "./_components/LogoText";
+import AccountMenu from "./_components/AccountMenu";
 import MainRouterButton from "./_components/MainRouterButton";
 import NoticeModal from "./_components/NoticeModal";
 import HowToOrder from "./_components/HowToOrder";
@@ -17,13 +19,31 @@ import LogoutControl from "./_components/LogoutControl";
 const WIKI_NAV = process.env.NEXT_PUBLIC_WIKI_ENABLED === "true";
 const HIGHBALL_NAV = process.env.NEXT_PUBLIC_HIGHBALL_ENABLED === "true";
 
-const DrinkAtHome = () => <>
-  {HOMEBAR_ENABLED && <MainRouterButton text="집에 있는 술로 만들기" route={4} variant="ghost" />}
-  {HIGHBALL_NAV && <MainRouterButton text="하이볼 레시피 찾기" route={3} variant="ghost" />}
-</>;
+const HomeCard = ({ href, icon: Icon, title, text }: { href: string; icon: LucideIcon; title: string; text: string }) => (
+  <Link href={href} className="flex flex-col gap-1.5 rounded-xl border border-[#ffb247]/30 bg-[#1a140b]/70 px-4 py-3 text-left transition-colors hover:border-[#ffb247]/70 hover:bg-[#2d2417]/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#ffb247]">
+    <Icon aria-hidden="true" className="size-5 text-[#ffb247]" strokeWidth={1.75} />
+    <span className="break-keep text-[0.9375rem] font-semibold leading-snug text-white">{title}</span>
+    <span className="break-keep text-[0.8125rem] leading-snug text-white/75">{text}</span>
+  </Link>
+);
+
+/** 추천받기와 구분되는 "집에서 만들기" 묶음. 하나만 켜져 있으면 그 카드가 전체 폭을 쓴다. */
+function DrinkAtHome() {
+  const id = useId();
+  if (!HOMEBAR_ENABLED && !HIGHBALL_NAV) return null;
+  return (
+    <div role="group" aria-labelledby={id} className="mt-1 md:mt-2">
+      <p id={id} className="mb-2 flex items-center gap-3 text-sm font-medium text-white/75 before:h-px before:flex-1 before:bg-white/20 after:h-px after:flex-1 after:bg-white/20">집에서 만들기</p>
+      <div className="grid auto-cols-fr grid-flow-col gap-3">
+        {HOMEBAR_ENABLED && <HomeCard href="/homebar" icon={House} title="집에 있는 술로 만들기" text="내 홈바에 재료 저장해 두기" />}
+        {HIGHBALL_NAV && <HomeCard href="/highball" icon={GlassWater} title="하이볼 레시피 찾기" text="하이볼만 모아 보기" />}
+      </div>
+    </div>
+  );
+}
 
 export default function MainScreen() {
-  const { isAuthenticated, user } = useAuthStore();
+  const { isAuthenticated, isInitialized, user } = useAuthStore();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   const toggleMenu = () => setIsMenuOpen(!isMenuOpen);
@@ -102,20 +122,9 @@ export default function MainScreen() {
             >
               위스키 정보 알려주기
             </Link>
-            {isAuthenticated && user?.operator && (
-              <Link
-                href="/admin/contributions"
-                className="text-sm font-medium text-white/80 hover:text-[#ffb247] transition-colors"
-              >
-                제보 확인(운영자)
-              </Link>
-            )}
 
             {isAuthenticated ? (
               <div className="flex items-center gap-4">
-                <span className="text-sm font-medium text-white/90">
-                  <span className="text-[#ffb247] font-bold">{user?.name}</span>님
-                </span>
                 <Link
                   href="/notes"
                   className="text-sm font-medium px-5 py-2 rounded-full bg-white/10 text-white border border-white/20 hover:bg-white/20 transition-colors shadow-lg"
@@ -128,13 +137,7 @@ export default function MainScreen() {
                 >
                   나의 바 기록
                 </Link>
-                <LogoutControl
-                  layout="row"
-                  className="text-sm font-medium px-5 py-2 rounded-full bg-white/5 text-white/70 border border-white/10 hover:bg-white/10 transition-colors"
-                />
-                <Link href="/account/withdraw" className="ml-2 inline-flex min-h-11 items-center text-xs text-white/70 underline underline-offset-2 hover:text-white">
-                  회원 탈퇴
-                </Link>
+                <AccountMenu name={user?.name} operator={user?.operator} />
               </div>
             ) : (
               <a
@@ -195,7 +198,7 @@ export default function MainScreen() {
           role="dialog"
           aria-modal="true"
           aria-label="메뉴"
-          className={`absolute top-0 right-0 w-[280px] h-full bg-[#1a140b] border-l border-white/10 p-8 pt-24 flex flex-col gap-8 shadow-2xl transition-transform duration-300 ease-in-out ${
+          className={`absolute top-0 right-0 w-[280px] h-full overflow-y-auto overscroll-contain bg-[#1a140b] border-l border-white/10 p-8 pt-24 flex flex-col gap-8 shadow-2xl transition-transform duration-300 ease-in-out ${
             isMenuOpen ? "translate-x-0" : "translate-x-full"
           }`}
         >
@@ -240,7 +243,7 @@ export default function MainScreen() {
             )}
             {HOMEBAR_ENABLED && isAuthenticated && (
               <Link href="/homebar" onClick={() => setIsMenuOpen(false)} className="text-xl font-medium text-white/90 hover:text-[#ffb247]">
-                내 홈바 (재료 체크)
+                내 홈바
               </Link>
             )}
             {WIKI_NAV && (
@@ -282,7 +285,6 @@ export default function MainScreen() {
                   나의 바 기록
                 </Link>
                 <LogoutControl
-                  layout="column"
                   onDone={() => setIsMenuOpen(false)}
                   className="w-full py-4 rounded-xl bg-white/5 text-white/70 border border-white/10 text-center font-bold"
                 />
@@ -334,11 +336,19 @@ export default function MainScreen() {
               </span>
             </h1>
 
-            <p className="text-[0.9375rem] sm:text-[1rem] md:text-[1.25rem] text-white/75 font-light leading-relaxed mb-8 md:mb-12">
-              내 경험과 취향에 맞춘 추천으로,
-              <br className="hidden sm:block" />
-              당신에게 어울리는 한 잔을 찾아드립니다.
+            <p className="text-[0.9375rem] sm:text-[1rem] md:text-[1.25rem] text-white/75 font-light leading-relaxed break-keep md:mb-1">
+              <span className="block text-balance">취향에 맞는 한 잔을 골라 드려요.</span>
+              {HOMEBAR_ENABLED && <span className="block text-balance">집에 있는 술로 만들 수 있는 잔도 찾아 드려요.</span>}
             </p>
+            {/* 로그인 여부를 알게 된 뒤에도 버튼이 밀리지 않게 자리를 비워 둔다. */}
+            <div className="flex min-h-11 items-center justify-center text-sm text-white/75">
+              {isInitialized && !isAuthenticated && (
+                <p className="break-keep">
+                  추천과 레시피는 로그인한 뒤에 볼 수 있어요.{" "}
+                  <Link href="/login" className="inline-flex min-h-11 items-center font-semibold text-[#ffb247] underline underline-offset-4">로그인하기</Link>
+                </p>
+              )}
+            </div>
 
             <div className="flex flex-col w-full max-w-[27.5rem] gap-3 md:gap-4">
               <MainRouterButton
@@ -356,7 +366,7 @@ export default function MainScreen() {
           </div>
 
           {/* 아래 이동 유도 - 모바일 숨김 */}
-          <div className="hidden md:block absolute bottom-8 left-1/2 -translate-x-1/2 z-10 animate-bounce text-white/50 text-3xl">
+          <div className="hidden md:block [@media(max-height:820px)]:hidden absolute bottom-8 left-1/2 -translate-x-1/2 z-10 animate-bounce text-white/50 text-3xl">
             ↓
           </div>
         </section>
@@ -404,7 +414,8 @@ export default function MainScreen() {
             </ul>
 
             <p className="mt-6 text-[0.9375rem] text-white/60 break-keep">
-              칵테일도 입문자 · 경험자 · 홈바 중에서 내 경험을 고르고 시작해요.
+              칵테일은 바에서 주문할지, 집에서 만들지도 골라요.
+              {HOMEBAR_ENABLED && " 집에서 만든다면 내 홈바에 재료를 저장해 두고 지금 만들 수 있는 잔을 찾아보세요."}
             </p>
           </div>
         </section>

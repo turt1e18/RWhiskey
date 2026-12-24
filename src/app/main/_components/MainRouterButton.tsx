@@ -2,15 +2,15 @@ import Link from "next/link";
 import { MainRouter } from "@/type/MainInterface";
 
 type MainRouterButtonProps = MainRouter & {
-  variant?: "primary" | "secondary" | "ghost";
+  variant?: "primary" | "secondary";
 };
 
 export default function MainRouterButton(props: MainRouterButtonProps) {
   // route 값에 따라 이동할 주소
-  const href = props.route === 1 ? "/mood/verified" : props.route === 3 ? "/highball" : props.route === 4 ? "/homebar" : "/cocktail";
+  const href = props.route === 1 ? "/mood/verified" : "/cocktail";
 
   // 버튼 종류별 스타일 분기
-  function getButtonStyle(variant?: "primary" | "secondary" | "ghost") {
+  function getButtonStyle(variant?: "primary" | "secondary") {
     if (variant === "primary") {
       return (
         "bg-gradient-to-br from-[#ffb247] to-[#d98b1e] " +
@@ -21,17 +21,10 @@ export default function MainRouterButton(props: MainRouterButtonProps) {
       );
     }
 
-    if (variant === "secondary") {
-      return (
-        "backdrop-blur-xl bg-white/5 border border-white/20 text-white font-bold " +
-        "hover:bg-white/10 hover:border-white/40 hover:-translate-y-0.5 " +
-        "shadow-xl"
-      );
-    }
-
     return (
-      "bg-transparent border border-[#ffb247]/40 text-[#ffb247] font-semibold " +
-      "hover:bg-[#ffb247] hover:text-[#1a140b] hover:-translate-y-0.5"
+      "backdrop-blur-xl bg-white/5 border border-white/20 text-white font-bold " +
+      "hover:bg-white/10 hover:border-white/40 hover:-translate-y-0.5 " +
+      "shadow-xl"
     );
   }
 

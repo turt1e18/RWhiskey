@@ -84,16 +84,20 @@ test.describe("LI 로그인·세션", () => {
     const notice = page.getByRole("button", { name: "확인 및 닫기" });
     if (await notice.waitFor({ timeout: 4000 }).then(() => true, () => false)) await notice.click();
     const menu = page.getByRole("button", { name: "메뉴 열기" });
-    if (await menu.isVisible()) await menu.click();
-    await page.getByRole("button", { name: "로그아웃" }).filter({ visible: true }).first().click();
+    await menu.or(page.getByRole("button", { name: /계정 메뉴$/ })).filter({ visible: true }).click();
+    await page.getByRole("button", { name: "로그아웃" }).filter({ visible: true }).click();
+    await page.getByRole("group", { name: "로그아웃 확인" }).getByRole("button", { name: "로그아웃" }).click();
     await expect.poll(async () => (await me(page)).body?.uid ?? null).toBeNull();
     // 옛 세션 쿠키를 다시 붙여도 인증되지 않아야 한다(서버 측 무효화)
     if (before) {
       await context.addCookies([before]);
       expect((await me(page)).body?.uid ?? null).toBeNull();
     }
-    await page.goto("/notes");
-    await expect(page).toHaveURL(/\/login/);
+    // /notes는 누구나 보는 목차이고, 개인 기록은 /notes/mine부터 막는다.
+    await page.goto("/notes/mine");
+    await expect(page.getByText("로그인한 뒤 시음 노트를 볼 수 있어요.")).toBeVisible();
+    await expect(page.getByRole("link", { name: "로그인하러 가기" })).toHaveAttribute("href", "/login");
+    await expect(page.getByRole("button", { name: /필터/ })).toHaveCount(0);
   });
 
   test("LI-07 브라우저 컨텍스트 간 세션 분리", async ({ browser }) => {

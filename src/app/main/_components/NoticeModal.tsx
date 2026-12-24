@@ -55,10 +55,6 @@ export default function NoticeModal() {
                   본 서비스는 위스키와 칵테일을 사랑하는 분들을 위해 제작된 추천
                   플랫폼입니다.
                 </p>
-                <p className="text-[13px] md:text-[14px] text-white/60 leading-normal">
-                  현재 사이트의 전체적인 리디자인을 준비중입니다. 몇몇 서비스가
-                  정상적으로 작동되지 않을 수도 있으니 양해 부탁드립니다.
-                </p>
                 <p className="text-sm text-white/60 italic">
                   * 과도한 음주는 건강에 해로울 수 있습니다.
                 </p>

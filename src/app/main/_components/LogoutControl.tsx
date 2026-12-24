@@ -5,8 +5,8 @@ import { toast } from "sonner";
 import { useAuthStore } from "@/store/authStore";
 
 /** Logout with an in-page confirm step. Native confirm() is dismissed at once in some embedded browsers, which silently cancels the logout. */
-export default function LogoutControl({ className, layout, onDone }: {
-  className: string; layout: "row" | "column"; onDone?: () => void;
+export default function LogoutControl({ className, onDone }: {
+  className: string; onDone?: () => void;
 }) {
   const logout = useAuthStore((s) => s.logout);
   const [asking, setAsking] = useState(false);
@@ -23,16 +23,15 @@ export default function LogoutControl({ className, layout, onDone }: {
     onDone?.();
   };
 
-  const column = layout === "column";
   return (
-    <div role="group" aria-label="로그아웃 확인" className={column ? "flex flex-col gap-2" : "flex items-center gap-2"}>
-      <span className={`text-white/80 ${column ? "text-center text-sm" : "text-xs"}`}>로그아웃할까요?</span>
+    <div role="group" aria-label="로그아웃 확인" className="flex flex-col gap-2">
+      <span className="text-center text-sm text-white/80">로그아웃할까요?</span>
       <button type="button" autoFocus disabled={busy} onClick={() => void confirmLogout()}
-        className={`${column ? "w-full py-3 rounded-xl" : "min-h-11 px-4 rounded-full"} bg-[#ffb247] text-sm font-bold text-[#1a140b] disabled:opacity-60`}>
+        className="w-full py-3 rounded-xl bg-[#ffb247] text-sm font-bold text-[#1a140b] disabled:opacity-60">
         {busy ? "로그아웃 중…" : "로그아웃"}
       </button>
       <button type="button" disabled={busy} onClick={() => setAsking(false)}
-        className={`${column ? "w-full py-3 rounded-xl" : "min-h-11 px-4 rounded-full"} border border-white/20 text-sm text-white/80`}>
+        className="w-full py-3 rounded-xl border border-white/20 text-sm text-white/80">
         취소
       </button>
     </div>

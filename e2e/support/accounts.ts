@@ -40,15 +40,17 @@ export function account(role: string): Account {
 // The code hash below is BCrypt(TEST_EMAIL_CODE): a fixed local test code, not a secret.
 export const TEST_EMAIL_CODE = "246810";
 const TEST_EMAIL_CODE_HASH = "$2a$10$wEL1iuoslSNDBZisGVSHAuJlS2bDYtXi3ZuGL0X499d/l7bJuz71u";
-/** Puts a known code in Redis and verifies it with this request context, so its session carries the BE ticket. */
-export async function verifyEmailInSession(be: APIRequestContext, email: string) {
+/** Stands in for the mail: the code a user would have received. */
+export function putEmailCode(email: string) {
   redisSet(`email:verify:code:${email}`, TEST_EMAIL_CODE_HASH, 300);
-  const res = await be.post("/api/auth/email/verify", { data: { email, emailCode: TEST_EMAIL_CODE } });
-  if (!res.ok()) throw new Error(`email verify status ${res.status()}`);
 }
 
-export function markEmailVerified(email: string) {
-  redisSet(`email:verify:verified:${email}`, "true", 1800);
+/** Puts a known code in Redis and verifies it with this request context, so its session carries the BE ticket. */
+export async function verifyEmailInSession(be: APIRequestContext, email: string) {
+  putEmailCode(email);
+  const res = await be.post("/api/auth/email/verify", { data: { email, emailCode: TEST_EMAIL_CODE } });
+  // BE는 코드가 틀려도 200을 주고 success로 알린다.
+  if (!res.ok() || !(await res.json()).success) throw new Error(`email verify status ${res.status()}`);
 }
 
 export function redisSet(key: string, value: string, ttlSec: number) {
