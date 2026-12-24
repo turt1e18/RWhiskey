@@ -35,7 +35,7 @@ const saved = (page: Page) => page.waitForResponse((r) => r.url().endsWith("/api
 /** 처음 온 사람의 흔한 재료 화면이면 전체 재료로 넘어간다. */
 async function openAll(page: Page) {
   const search = page.getByRole("searchbox", { name: "재료 찾기" });
-  const more = page.getByRole("button", { name: "다른 재료 더 넣기" });
+  const more = page.getByRole("button", { name: "다른 재료 더 찾기" });
   await expect(search.or(more)).toBeVisible();
   if (await more.isVisible()) await more.click();
 }
@@ -52,8 +52,9 @@ const bartender = async (page: Page) => { await page.goto("/cocktail"); await pa
 const only = (page: Page) => page.getByRole("checkbox", { name: "내 홈바 재료로만 추천" });
 const askAi = (page: Page) => page.getByRole("button", { name: "AI에게 한 잔 골라 달라기" });
 const aiNote = (page: Page) => page.locator("#homebar-ai-note");
-const dislikes = (page: Page) => page.locator("#homebar-items details");
-const dislikeNuts = async (page: Page) => { await dislikes(page).getByText("바꾸기").click(); await dislikes(page).getByRole("button", { name: "견과류" }).click(); };
+const dislikes = (page: Page) => page.getByRole("group", { name: "못 먹는 것" });
+const ownedNames = (page: Page) => page.getByRole("list", { name: "가진 재료" }).getByRole("button").evaluateAll((b) => b.map((e) => e.getAttribute("aria-label")!.replace(/ 빼기$/, "")));
+const dislikeNuts = (page: Page) => dislikes(page).getByRole("button", { name: "견과류" }).click();
 const submit = (page: Page) => page.getByRole("button", { name: "칵테일 추천받기" });
 
 test.beforeAll(async ({ request }) => { test.setTimeout(300_000); await warm(request, ["/main", "/homebar", "/cocktail", "/highball", "/login"]); });
@@ -82,7 +83,7 @@ test.describe("HB 내 홈바", () => {
 
     await page.reload();
     await expect(page.getByRole("heading", { name: "가진 재료 3개" })).toBeVisible();
-    await expect(page.getByText("라임 주스, 버번 위스키, 소다수")).toBeVisible();
+    expect(await ownedNames(page)).toEqual(["라임 주스", "버번 위스키", "소다수"]);
     await ctx.close();
   });
 
@@ -106,7 +107,7 @@ test.describe("HB 내 홈바", () => {
   test("E11 목록에 없는 술을 이름과 종류로 더하면 그 종류의 레시피에 쓰이고, 새로고침해도 남고, 뺄 수 있다", async ({ browser }, info) => {
     const { ctx, page } = await freshUser(browser, info.project.use as Record<string, unknown>, "e11", ["토닉 워터"]);
     await page.goto("/homebar");
-    await page.getByRole("button", { name: "재료 고치기" }).click();
+    await page.getByRole("button", { name: "+ 재료 추가" }).click();
     const add = async (name: string, kind: string) => {
       await page.getByRole("searchbox", { name: "재료 찾기" }).fill(name);
       await expect(page.getByText(/그 이름의 재료가 없어요/)).toBeVisible();
@@ -121,21 +122,21 @@ test.describe("HB 내 홈바", () => {
       expect((await done).status()).toBe(200);
     };
     await add("지평 막걸리", "맞는 종류가 없어요");
-    await expect(page.getByText("(쓰는 레시피 아직 없음)")).toBeVisible();
+    await expect(page.getByText("(레시피 없음)")).toBeVisible();
     await expect(askAi(page)).toBeDisabled();
     await add("봄베이 사파이어", "진");
     await expect(card(page, "진 토닉").first()).toBeVisible();
     // 고를 칵테일이 하나뿐이면 추천 횟수를 쓰게 하지 않고 이유를 알려 준다.
     await expect(askAi(page)).toBeDisabled();
-    await expect(aiNote(page)).toContainText("1종뿐이라");
+    await expect(aiNote(page)).toContainText("AI가 고를 수 있는 것은 1잔이에요. 2잔부터 골라 드려요.");
     await page.screenshot({ path: info.outputPath("bottles.png"), fullPage: true });
 
     await page.reload();
     await expect(page.getByRole("heading", { name: "가진 재료 3개" })).toBeVisible();
-    await expect(page.getByText("토닉 워터, 봄베이 사파이어, 지평 막걸리")).toBeVisible();
+    expect(await ownedNames(page)).toEqual(["토닉 워터", "봄베이 사파이어", "지평 막걸리"]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 
-    await page.getByRole("button", { name: "재료 고치기" }).click();
+    await page.getByRole("button", { name: "+ 재료 추가" }).click();
     await page.getByRole("button", { name: "목록에 없는 술 직접 추가" }).click();
     await page.getByLabel("술 이름").fill(" 봄베이  사파이어 ");
     await expect(page.getByText("이미 추가한 술이에요.")).toBeVisible();
@@ -144,6 +145,127 @@ test.describe("HB 내 홈바", () => {
     await page.getByRole("button", { name: "봄베이 사파이어 빼기" }).click();
     expect((await done).status()).toBe(200);
     await expect(card(page, "진 토닉")).toHaveCount(0);
+    await ctx.close();
+  });
+
+  test("E19 로그인하지 않고 들어오면 로그인 안내가 뜨고 불러오는 중에 멈추지 않는다", async ({ browser }, info) => {
+    const keys = ["viewport", "userAgent", "deviceScaleFactor", "isMobile", "hasTouch", "locale"];
+    const project = info.project.use as Record<string, unknown>;
+    const ctx = await browser.newContext({ ...Object.fromEntries(keys.filter((k) => k in project).map((k) => [k, project[k]])), storageState: { cookies: [], origins: [] } });
+    const page = await ctx.newPage();
+    await page.goto("/homebar");
+    const modal = page.getByRole("dialog", { name: "로그인이 필요해요" });
+    await expect(modal).toBeVisible();
+    await expect(modal.getByText("로그인하기")).toBeVisible();
+    await ctx.close();
+  });
+
+  test("E20 못 먹는 것은 새로고침해도 남고, 다른 계정에는 옮겨 가지 않는다", async ({ browser }, info) => {
+    const { ctx, page } = await freshUser(browser, info.project.use as Record<string, unknown>, "e20", ["진", "토닉 워터"]);
+    await page.goto("/homebar");
+    await dislikeNuts(page);
+    await expect(dislikes(page).getByText("견과류 빼는 중")).toBeVisible();
+    await page.reload();
+    await expect(dislikes(page).getByRole("button", { name: "견과류" })).toHaveAttribute("aria-pressed", "true");
+    await expect(dislikes(page).getByText("견과류 빼는 중")).toBeVisible();
+    await ctx.close();
+    const other = await freshUser(browser, info.project.use as Record<string, unknown>, "e20b", ["진"]);
+    await other.page.goto("/homebar");
+    await expect(dislikes(other.page).getByText("없음")).toBeVisible();
+    await other.ctx.close();
+  });
+
+  test("E21 저장이 실패한 채 앱 안의 다른 화면으로 가도 마지막 변경을 보낸다", async ({ browser }, info) => {
+    const { ctx, page } = await freshUser(browser, info.project.use as Record<string, unknown>, "e21", ["진", "토닉 워터"]);
+    await page.goto("/homebar");
+    await page.route("**/api/homebar/items", (r) => r.fulfill({ status: 500, body: "{}" }));
+    await page.getByRole("button", { name: "토닉 워터 빼기" }).click();
+    await expect(page.getByText("마지막 변경을 저장하지 못했어요.")).toBeVisible();
+    await page.unroute("**/api/homebar/items");
+    const done = saved(page);
+    await page.getByRole("link", { name: /^home$/i }).click();
+    expect((await done).status()).toBe(200);
+    await page.goto("/homebar");
+    expect(await ownedNames(page)).toEqual(["진"]);
+    await ctx.close();
+  });
+
+  test("E22 다시 보내도 안 되는 저장 오류는 목록을 새로 받아 고를 수 있는 것만 다시 저장한다", async ({ browser }, info) => {
+    const { ctx, page } = await freshUser(browser, info.project.use as Record<string, unknown>, "e22", ["진"]);
+    await page.goto("/homebar");
+    await page.route("**/api/homebar/items", (r) => r.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ message: "저장할 수 없는 재료가 있습니다." }) }));
+    await page.getByRole("button", { name: "+ 재료 추가" }).click();
+    await page.getByRole("group", { name: "술", exact: true }).getByRole("button", { name: "보드카", exact: true }).click();
+    const fix = page.getByRole("button", { name: "목록 새로 받고 다시 저장" });
+    await expect(fix).toBeVisible();
+    await expect(page.getByRole("button", { name: /^다시 시도$/ })).toHaveCount(0);
+    await page.unroute("**/api/homebar/items");
+    const done = saved(page);
+    await fix.click();
+    expect((await done).status()).toBe(200);
+    await expect(fix).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "가진 재료 2개" })).toBeVisible();
+    expect((await ownedNames(page)).sort()).toEqual(["보드카", "진"]);
+    await ctx.close();
+  });
+
+  test("E23 연결이 끊기면 그렇게 알리고, 연결되면 저절로 다시 저장한다", async ({ browser }, info) => {
+    const { ctx, page } = await freshUser(browser, info.project.use as Record<string, unknown>, "e23", ["진", "토닉 워터"]);
+    await page.goto("/homebar");
+    await expect(page.getByRole("heading", { name: "가진 재료 2개" })).toBeVisible();
+    await ctx.setOffline(true);
+    await page.getByRole("button", { name: "토닉 워터 빼기" }).click();
+    await expect(page.getByText("인터넷 연결이 끊겨 저장하지 못했어요.")).toBeVisible();
+    const done = saved(page);
+    await ctx.setOffline(false);
+    expect((await done).status()).toBe(200);
+    await expect(page.getByText("인터넷 연결이 끊겨")).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "가진 재료 1개" })).toBeVisible();
+    expect(await ownedNames(page)).toEqual(["진"]);
+    await ctx.close();
+  });
+
+  test("E24 다른 탭에서 바꾼 재료는 이 탭으로 돌아오면 보이고, 덮어쓰지 않는다", async ({ browser }, info) => {
+    const { ctx, page } = await freshUser(browser, info.project.use as Record<string, unknown>, "e24", ["진"]);
+    await page.goto("/homebar");
+    const other = await ctx.newPage();
+    await other.goto("/homebar");
+    const done = saved(other);
+    await other.getByRole("button", { name: "+ 재료 추가" }).click();
+    await other.getByRole("group", { name: "술", exact: true }).getByRole("button", { name: "보드카", exact: true }).click();
+    expect((await done).status()).toBe(200);
+    await other.close();
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await expect(page.getByRole("heading", { name: "가진 재료 2개" })).toBeVisible();
+    expect((await ownedNames(page)).sort()).toEqual(["보드카", "진"]);
+    await ctx.close();
+  });
+
+  test("E18 가진 재료는 칩의 ✕로 바로 빼고, 추가 패널은 기본 종류를 먼저 보이며 완료 버튼에 결과를 알린다", async ({ browser }, info) => {
+    const { ctx, page } = await freshUser(browser, info.project.use as Record<string, unknown>, "e18", ["버번 위스키", "소다수"]);
+    await page.goto("/homebar");
+    const done = saved(page);
+    await page.getByRole("button", { name: "소다수 빼기" }).click();
+    expect((await done).status()).toBe(200);
+    await expect(page.getByRole("heading", { name: "가진 재료 1개" })).toBeVisible();
+    await page.getByRole("button", { name: "+ 재료 추가" }).click();
+    const spirits = page.getByRole("group", { name: "술", exact: true });
+    await expect(spirits.getByRole("button", { name: "위스키", exact: true })).toBeVisible();
+    await expect(spirits.getByRole("button", { name: "듀어스" })).toHaveCount(0);
+    const brands = page.getByText(/^상표로 고르기/);
+    await brands.click();
+    await expect(page.getByRole("group", { name: "술 상표" }).getByRole("button", { name: "듀어스" })).toBeVisible();
+    const finish = page.getByRole("button", { name: "완료 · 1개 골랐어요" });
+    await expect(finish).toBeVisible();
+    await page.screenshot({ path: info.outputPath("panel.png"), fullPage: true });
+    const added = saved(page);
+    await spirits.getByRole("button", { name: "진", exact: true }).click();
+    expect((await added).status()).toBe(200);
+    await expect(page.getByRole("button", { name: "완료 · 2개 골랐어요" })).toBeInViewport();
+    await page.getByRole("button", { name: "완료 · 2개 골랐어요" }).click();
+    expect((await ownedNames(page)).sort()).toEqual(["버번 위스키", "진"]);
     await ctx.close();
   });
 
@@ -184,7 +306,7 @@ test.describe("HB 내 홈바", () => {
   test("E4 로그인이 풀리면 안내하고, 다시 로그인하면 저장된 홈바로 돌아온다", async ({ browser }, info) => {
     const { ctx, page, email, pw } = await freshUser(browser, info.project.use as Record<string, unknown>, "e4", ["진"]);
     await page.goto("/homebar");
-    await page.getByRole("button", { name: "재료 고치기" }).click();
+    await page.getByRole("button", { name: "+ 재료 추가" }).click();
     await ctx.clearCookies();
     await page.getByRole("searchbox", { name: "재료 찾기" }).fill("토닉 워터");
     await page.getByRole("button", { name: "토닉 워터", exact: true }).click();
@@ -200,7 +322,7 @@ test.describe("HB 내 홈바", () => {
   test("E6 가로로 넘치지 않고 누르는 곳이 44px 이상이며 키보드로 고를 수 있다", async ({ browser }, info) => {
     const { ctx, page } = await freshUser(browser, info.project.use as Record<string, unknown>, "e6", ["버번 위스키", "소다수", "라임 주스"]);
     await page.goto("/homebar");
-    await page.getByRole("button", { name: "재료 고치기" }).click();
+    await page.getByRole("button", { name: "+ 재료 추가" }).click();
     await expect(page.getByRole("group", { name: "술" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     const small = await page.locator("main button:visible, main summary:visible, main input:visible").evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height < 43.5).map((e) => e.textContent));
@@ -216,6 +338,59 @@ test.describe("HB 내 홈바", () => {
 });
 
 test.describe("HB 칵테일 추천 연결", () => {
+  test("E25 메인: 집에서 만들기 묶음이 보이고, 넓은 화면의 계정 메뉴는 Esc와 바깥 누르기로 닫힌다", async ({ browser }, info) => {
+    const { ctx, page } = await freshUser(browser, info.project.use as Record<string, unknown>, "e25");
+    // 늦게 뜬 공지를 닫는 클릭이 메뉴의 "바깥 누르기"가 되지 않게 미리 본 것으로 둔다.
+    await page.addInitScript(() => localStorage.setItem("rw-notice-seen", "1"));
+    await page.goto("/main");
+    await expect(page.locator("#hero").getByRole("group", { name: "집에서 만들기" }).getByRole("link")).toHaveCount(2);
+    const menu = page.getByRole("button", { name: /계정 메뉴$/ });
+    if (await menu.isVisible()) {
+      const leave = page.getByRole("link", { name: "회원 탈퇴" }).filter({ visible: true });
+      await expect(leave).toHaveCount(0);
+      await menu.focus();
+      await page.keyboard.press("Enter");
+      await expect(leave).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(leave).toHaveCount(0);
+      await expect(menu).toBeFocused();
+      await menu.click();
+      await page.getByRole("button", { name: "로그아웃" }).filter({ visible: true }).click();
+      await expect(page.getByRole("group", { name: "로그아웃 확인" })).toBeVisible();
+      await page.screenshot({ path: info.outputPath("menu.png") });
+      await page.getByRole("heading", { name: /오늘의 위스키와 칵테일을/ }).click();
+      await expect(menu).toHaveAttribute("aria-expanded", "false");
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: info.outputPath("main.png") });
+    await menu.or(page.getByRole("button", { name: "메뉴 열기" })).filter({ visible: true }).click();
+    await page.getByRole("link", { name: "회원 탈퇴" }).filter({ visible: true }).click();
+    await expect(page).toHaveURL(/\/account\/withdraw$/);
+    await ctx.close();
+  });
+
+  test("E26 메인: 낮은 휴대폰에서도 메뉴 끝까지 내려가고, 로그인 전에만 로그인 안내가 보인다", async ({ browser }, info) => {
+    const { ctx, page } = await freshUser(browser, info.project.use as Record<string, unknown>, "e26");
+    const hint = page.getByText("추천과 레시피는 로그인한 뒤에 볼 수 있어요.");
+    await page.setViewportSize({ width: 375, height: 667 });
+    await page.goto("/main");
+    await page.getByRole("button", { name: "메뉴 열기" }).click();
+    const leave = page.getByRole("dialog", { name: "메뉴" }).getByRole("link", { name: "회원 탈퇴" });
+    await leave.scrollIntoViewIfNeeded();
+    await expect(leave).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("dialog", { name: "메뉴" }).getByRole("button", { name: "로그아웃" })).toBeInViewport({ ratio: 1 });
+    await expect(hint).toHaveCount(0);
+    await page.screenshot({ path: info.outputPath("menu-end.png") });
+    await ctx.clearCookies();
+    await page.reload();
+    await expect(hint).toBeVisible();
+    await page.screenshot({ path: info.outputPath("guest.png") });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    await page.locator("#hero").getByRole("link", { name: "로그인하기" }).click();
+    await expect(page).toHaveURL(/\/login/);
+    await ctx.close();
+  });
+
   test("E13 메인 버튼으로 들어가면 흔한 재료부터 보이고, 하이볼 버튼도 남는다", async ({ browser }, info) => {
     const { ctx, page } = await freshUser(browser, info.project.use as Record<string, unknown>, "e13");
     await page.goto("/main");
@@ -232,9 +407,9 @@ test.describe("HB 칵테일 추천 연결", () => {
       expect((await done).status()).toBe(200);
     }
     await expect(card(page, "진 토닉").first()).toBeVisible();
-    await page.getByRole("button", { name: "다 골랐어요" }).click();
+    await page.getByRole("button", { name: /^완료 · / }).click();
     await expect(results(page)).toBeFocused();
-    await expect(page.getByText("진, 토닉 워터").or(page.getByText("토닉 워터, 진"))).toBeVisible();
+    expect((await ownedNames(page)).sort()).toEqual(["진", "토닉 워터"]);
     await ctx.close();
   });
 
@@ -287,7 +462,7 @@ test.describe("HB 칵테일 추천 연결", () => {
     expect(Math.min(choices - 1, highballs, softs, similar.length)).toBeGreaterThan(0);
     await page.goto("/homebar");
     await expect(results(page).getByRole("status")).toHaveText(`지금 ${exact.length}잔 만들 수 있어요`);
-    await expect(aiNote(page).getByText(`칵테일 ${choices}종 중에서 기분에 맞춰 골라요. 추천 1회를 써요. 하이볼 ${highballs}잔, 무알콜 ${softs}잔, 비슷한 술로 만드는 ${similar.length}잔은 후보에 없으니`)).toBeVisible();
+    await expect(aiNote(page).getByText(`지금 ${exact.length}잔 중 칵테일 ${choices}잔에서 기분을 참고해 골라요. 추천 1회를 써요. 하이볼 전용 레시피 ${highballs}잔, 무알콜 ${softs}잔, 비슷한 술로 만드는 ${similar.length}잔은 AI가 고르지 않으니`)).toBeVisible();
     // 위에서부터 내 재료·설정 → AI → 결과 순이다.
     const ys = await Promise.all([page.locator("#homebar-items"), page.locator("#homebar-ai"), results(page)].map(async (l) => (await l.boundingBox())!.y));
     expect([...ys].sort((a, b) => a - b)).toEqual(ys);
@@ -310,7 +485,6 @@ test.describe("HB 칵테일 추천 연결", () => {
     const food = page.locator("div").filter({ has: page.getByRole("heading", { name: "추천 안주" }) }).last();
     const ask = async (d: string[]) => {
       await page.goto("/homebar");
-      await dislikes(page).getByText("바꾸기").click();
       for (const x of d) await dislikes(page).getByRole("button", { name: x }).click();
       const save = page.waitForResponse((r) => r.url().endsWith("/api/cocktails") && r.request().method() === "POST");
       await askAi(page).click();
@@ -325,7 +499,8 @@ test.describe("HB 칵테일 추천 연결", () => {
     await page.goto(`/cocktail/result/${oid}`);
     await expect(food).toContainText("올리브");
     await expect(food).not.toContainText("견과류");
-    const none = Number(await ask(["견과류", "올리브"]));
+    // 못 먹는 것은 기억되므로 견과류는 이미 골라져 있고 올리브만 더한다.
+    const none = Number(await ask(["올리브"]));
     await expect(food).toContainText("못 먹는 것을 빼고 나니 권할 안주가 없어요.");
     await page.goto(`/cocktail/result/${none}`);
     await expect(food).toContainText("못 먹는 것을 빼고 나니 권할 안주가 없어요.");
@@ -346,6 +521,121 @@ test.describe("HB 칵테일 추천 연결", () => {
     await expect(page).toHaveURL(/\/homebar$/);
     await expect(page.getByLabel("오늘 기분은 어때요? (선택)")).toHaveValue("조용한 밤");
     await expect(dislikes(page).getByText("못 먹는 것 · 견과류 빼는 중")).toBeVisible();
+    await ctx.close();
+  });
+
+  // AI 응답만 대역이고 재료·레시피·저장은 실제 BE·DB다.
+  test("E27 AI 결과에서 뒤로 가면 홈바로 오고, 앞으로·새로고침에도 추천을 다시 부르지 않으며, 본 잔은 다음 추천에서 뺀다", async ({ browser }, info) => {
+    const { ctx, page } = await freshUser(browser, info.project.use as Record<string, unknown>, "e27", ["진", "토닉 워터", "보드카", "깔루아"]);
+    const pool = ((await (await page.request.get("/api/homebar")).json()).ready as { id: number; nameKo: string; recommendable: boolean; swaps: unknown[] }[]).filter((r) => r.recommendable && !r.swaps.length);
+    expect(pool.length).toBeGreaterThan(1);
+    const sent: { excludeIds?: number[]; currentMood: string }[] = [];
+    let fail = false;
+    await page.route("**/api/gemini", async (r) => {
+      const d = r.request().postDataJSON().data; sent.push(d);
+      if (fail) return r.fulfill({ status: 503, contentType: "application/json", body: "{}" });
+      const next = pool.find((x) => !(d.excludeIds ?? []).includes(x.id))!;
+      return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ cocktailId: next.id, cocktailName: next.nameKo, baseSpirit: "진", abv: "약 10%", foodPairing: "", bartenderMessage: "대역", tastingNote: "탄산: 있음", checkList: ["진 45ml", "라임 1조각 (선택)"], method: ["섞는다"], relaxed: [], unverifiedDislikes: [] }) });
+    });
+    const mood = page.getByLabel("오늘 기분은 어때요? (선택)");
+    const result = page.getByText("내 홈바 재료로 골랐어요");
+    const name = page.getByRole("heading", { level: 1 });
+    await page.goto("/main");
+    await page.goto("/homebar");
+
+    // 실패하면 홈바로 돌아와 기분을 남기고 알린다.
+    await mood.fill("조용한 밤");
+    fail = true;
+    await askAi(page).click();
+    await expect(page).toHaveURL(/\/homebar$/);
+    await expect(page.locator("section").filter({ has: askAi(page) }).getByRole("alert")).toBeVisible();
+    await expect(mood).toHaveValue("조용한 밤");
+    fail = false; sent.length = 0;
+
+    await askAi(page).click();
+    await expect(result).toBeVisible();
+    await expect(page).toHaveURL(/\/homebar\?pick$/);
+    await expect(name).toHaveText(pool[0].nameKo);
+    await expect(page.getByText("만들기 전에 꼭 확인하세요")).toBeVisible();
+    await expect(page.getByText(/바텐더에게 알레르기를/)).toHaveCount(0);
+    await expect(page.getByText("1조각 (선택)")).toBeVisible();
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/homebar$/);
+    await expect(mood).toHaveValue("조용한 밤");
+    await expect(page.getByRole("heading", { name: "가진 재료 4개" })).toBeVisible();
+    await expect(askAi(page)).toBeInViewport();
+    await expect(aiNote(page)).toContainText("이미 추천한 1잔은 빼고 골라요.");
+    await page.screenshot({ path: info.outputPath("back.png") });
+    await page.goForward();
+    await expect(name).toHaveText(pool[0].nameKo);
+    await page.reload();
+    await expect(name).toHaveText(pool[0].nameKo);
+    await expect(result).toBeVisible();
+    await page.getByRole("button", { name: "내 홈바로 돌아가기" }).click();
+    await expect(page).toHaveURL(/\/homebar$/);
+    await expect(mood).toHaveValue("조용한 밤");
+    await page.getByRole("button", { name: "방금 추천받은 잔 다시 보기" }).click();
+    await expect(name).toHaveText(pool[0].nameKo);
+    await page.goBack();
+    expect(sent.length).toBe(1);
+
+    // 남은 잔을 모두 받으면 횟수를 쓰지 않고 알리고, 원하면 다시 넣는다.
+    for (let i = 1; i < pool.length; i++) {
+      await askAi(page).click();
+      await expect(name).toHaveText(pool[i].nameKo);
+      expect(sent[i]).toMatchObject({ excludeIds: pool.slice(0, i).map((r) => r.id), currentMood: "조용한 밤" });
+      await page.goBack();
+      await expect(askAi(page)).toBeVisible();
+    }
+    await expect(aiNote(page)).toContainText(`${pool.length}잔을 모두 추천해 드렸어요.`);
+    await expect(askAi(page)).toBeDisabled();
+    await page.screenshot({ path: info.outputPath("all-seen.png") });
+    await page.getByRole("button", { name: "추천한 잔도 다시 넣기" }).click();
+    await expect(askAi(page)).toBeEnabled();
+    expect(sent.length).toBe(pool.length);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/main$/);
+    await ctx.close();
+  });
+
+  test("E28 뺀 재료는 되돌릴 수 있고 초점이 남으며, 마지막 재료를 빼면 다시 고를 수 있다", async ({ browser }, info) => {
+    const { ctx, page } = await freshUser(browser, info.project.use as Record<string, unknown>, "e28", ["진", "토닉 워터"]);
+    const csrf = (await ctx.cookies()).find((c) => c.name === "XSRF-TOKEN")?.value ?? "";
+    const owned = (await (await page.request.get("/api/homebar")).json()) as { owned: number[]; ingredients: { id: number; name: string }[] };
+    const gin = owned.ingredients.find((i) => i.name === "진")!.id;
+    expect((await page.request.put("/api/homebar/items", { data: { ingredientIds: owned.owned, bottles: [{ name: "봄베이 사파이어", ingredientId: gin }, { name: "지평 막걸리", ingredientId: null }] }, headers: { "X-XSRF-TOKEN": csrf } })).status()).toBe(200);
+    await page.goto("/homebar");
+    const chipOf = (n: string) => page.getByRole("button", { name: `${n} 빼기` });
+    await expect(chipOf("봄베이 사파이어")).toBeVisible();
+    const before = await ownedNames(page);
+    for (const n of ["봄베이 사파이어", "토닉 워터"]) {
+      const at = before.indexOf(n);
+      let done = saved(page);
+      await chipOf(n).focus();
+      await page.keyboard.press("Enter");
+      expect((await done).status()).toBe(200);
+      await expect(chipOf(n)).toHaveCount(0);
+      await expect(page.getByText(`${n} 재료를 뺐어요.`)).toBeVisible();
+      const rest = before.filter((x) => x !== n);
+      await expect(chipOf(rest[Math.min(at, rest.length - 1)])).toBeFocused();
+      if (n === "토닉 워터") await page.screenshot({ path: info.outputPath("undo.png") });
+      done = saved(page);
+      await page.getByRole("button", { name: "되돌리기" }).click();
+      expect((await done).status()).toBe(200);
+      await expect(chipOf(n)).toBeFocused();
+      expect(await ownedNames(page)).toEqual(before);
+    }
+    await page.reload();
+    await expect(chipOf("진")).toBeVisible();
+    expect(await ownedNames(page)).toEqual(before);
+    await expect(page.getByText("봄베이 사파이어(진)")).toBeVisible();
+    for (const n of before) await chipOf(n).click();
+    await expect(page.getByRole("group", { name: "집에 있는 술" }).or(page.getByRole("searchbox", { name: "재료 찾기" })).first()).toBeVisible();
+    const last = saved(page);
+    await page.getByRole("button", { name: "되돌리기" }).click();
+    expect((await last).status()).toBe(200);
+    expect(await ownedNames(page)).toEqual([before.at(-1)]);
     await ctx.close();
   });
 
@@ -431,8 +721,9 @@ test.describe("HB 칵테일 추천 연결", () => {
     expect(names[0]).not.toBe(names[1]);
     for (const n of names) expect(ready).toContain(n);
     await page.screenshot({ path: info.outputPath("recommended.png"), fullPage: true });
-    await expect(page).toHaveURL(/\/homebar$/);
+    await expect(page).toHaveURL(/\/homebar\?pick$/);
     await page.getByRole("button", { name: "내 홈바로 돌아가기" }).click();
+    await expect(page).toHaveURL(/\/homebar$/);
     await expect(askAi(page)).toBeVisible();
     await ctx.close();
   });

@@ -19,7 +19,7 @@ export default function HomeBarSwitch({ nonAlcoholic, checked, onChange, onLeave
   const hint = failed ? "홈바를 불러오지 못했어요. 새로고침해 주세요."
     : count === null ? "홈바를 확인하는 중…"
     : !itemCount(bar!) ? "저장한 재료가 아직 없어요."
-    : count ? `지금 만들 수 있는 ${kind} ${count}종 중에서 골라요. 하이볼과 비슷한 술로 만드는 잔은 홈바 목록에서 볼 수 있어요.` : `저장한 재료 그대로 만들 수 있는 ${kind}이 아직 없어요.`;
+    : count ? `지금 만들 수 있는 ${kind} ${count}종 중에서 골라요. 하이볼 전용 레시피와 비슷한 술로 만드는 잔은 홈바 목록에서 볼 수 있어요.` : `저장한 재료 그대로 만들 수 있는 ${kind}이 아직 없어요.`;
 
   return (
     <section className="mt-4 rounded border border-[#4a3728]/30 p-3">

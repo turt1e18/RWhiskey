@@ -53,6 +53,8 @@ test("추천 가능한 수는 하이볼 전용과 비슷한 술로 만드는 잔
   const bar = { ingredients: [], owned: [], bottles: [], oneMore: [], ready: [recipe(1, []), recipe(2, [], { recommendable: false, highball: true }), recipe(3, [], { abvPercent: 0 }), recipe(4, [], { swaps: [{ need: "버번 위스키", use: "위스키" }] })] };
   assert.equal(recommendableCount(bar, false), 1);
   assert.equal(recommendableCount(bar, true), 1);
+  assert.equal(recommendableCount(bar, false, [1]), 0);
+  assert.equal(recommendableCount(bar, true, [1]), 1);
 });
 
 test("알레르기 표시는 술 표시를 빼고 선택 재료까지 모은다", () => {

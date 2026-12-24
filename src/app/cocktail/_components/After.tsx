@@ -138,11 +138,11 @@ export default function AfterScreen(props: AfterScreenProps) {
               )}
             </dl>
             <div role="note" className="border-l-4 border-red-800/70 bg-red-800/10 px-3 py-2 text-xs leading-relaxed text-stone-900">
-              <p className="font-bold text-red-900">주문 전에 꼭 확인하세요</p>
+              <p className="font-bold text-red-900">{experienceLevel === "home_bar" ? "만들기 전에 꼭 확인하세요" : "주문 전에 꼭 확인하세요"}</p>
               <ul className="mt-1 list-disc list-inside space-y-0.5">
                 <li>아래 ‘필요한 재료’에서 알레르기 재료를 찾아보세요.</li>
                 <li>계란 흰자·견과류·유제품은 이름만으로 알기 어려워요.</li>
-                <li>바텐더에게 알레르기를 직접 알려 주세요.</li>
+                <li>{experienceLevel === "home_bar" ? "쓰려는 제품 라벨에서 알레르기 표시를 확인하세요." : "바텐더에게 알레르기를 직접 알려 주세요."}</li>
                 {unchecked.length > 0 && <li>확인 못 한 재료는 재료 목록으로 걸러내지 못했어요.</li>}
                 {resultData?.aiGenerated && <li>AI가 만든 추천이라 재료가 실제와 다를 수 있어요.</li>}
               </ul>
