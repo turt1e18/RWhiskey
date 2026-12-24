@@ -55,7 +55,7 @@ export const byTaste = (recipes: BarRecipe[], taste: Taste) =>
   [...recipes].sort((a, b) => Number(matchesTaste(b.tasteTags, taste)) - Number(matchesTaste(a.tasteTags, taste)));
 
 const ALLERGENS: Record<string, string> = {
-  PEACH: "복숭아", NUT: "견과류", CITRUS: "감귤류", COCONUT: "코코넛", DAIRY: "유제품", EGG: "계란", MINT: "민트", CINNAMON: "계피", CUCUMBER: "오이", OLIVE: "올리브",
+  PEACH: "복숭아", NUT: "견과류", CITRUS: "감귤류", COCONUT: "코코넛", DAIRY: "유제품", EGG: "계란", MINT: "민트", CINNAMON: "계피", CUCUMBER: "오이", OLIVE: "올리브", WHEAT: "밀",
   UNVERIFIED: "성분 미확인",
 };
 /** 재료에 표시된 것만 모은다. 비어 있어도 "알레르기 재료가 없다"는 뜻은 아니다. */
@@ -63,7 +63,7 @@ export const allergens = (r: BarRecipe) => [...new Set(r.ingredients.flatMap(i =
 
 /** 재료 목록으로 걸러낼 수 있는 못 먹는 것과 그 성분 표시. BE CocktailCandidateSelector의 dislikeTags와 같아야 한다. */
 export const DISLIKES: Record<string, string> = {
-  민트: "MINT", 오이: "CUCUMBER", "계란 흰자": "EGG", 시나몬: "CINNAMON", 고수: "CILANTRO", 올리브: "OLIVE", 견과류: "NUT", 유제품: "DAIRY", 코코넛: "COCONUT",
+  민트: "MINT", 오이: "CUCUMBER", "계란 흰자": "EGG", 시나몬: "CINNAMON", 고수: "CILANTRO", 올리브: "OLIVE", 견과류: "NUT", 유제품: "DAIRY", 코코넛: "COCONUT", 밀: "WHEAT",
 };
 /** 못 먹는 것은 이 기기에만 사용자별로 기억한다. 알 수 없는 값은 버린다. */
 const dislikeKey = (uid: number) => `rw:homebar-dislikes:${uid}`;

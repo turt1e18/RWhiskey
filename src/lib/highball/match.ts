@@ -21,7 +21,7 @@ export const MIXER_GROUPS: { title: string; groups: Record<string, string> }[] =
 export const MIXERS: Record<string, string> = Object.assign({}, ...MIXER_GROUPS.map(g => g.groups));
 export const AVOID: Record<Avoid, string> = { PEACH: "복숭아", NUT: "견과류", CITRUS: "감귤류" };
 export const VERIFICATION_LABEL: Record<Verification, string> = { CHECKED: "출처 확인", PARTIAL: "일부 확인", COMPOSITION: "구성만 확인", UNCHECKED: "미확인" };
-const ALLERGEN_LABEL: Record<string, string> = { PEACH: "복숭아", NUT: "견과류", CITRUS: "감귤류", COCONUT: "코코넛", DAIRY: "유제품", EGG: "계란", MINT: "민트", CINNAMON: "계피" };
+const ALLERGEN_LABEL: Record<string, string> = { PEACH: "복숭아", NUT: "견과류", CITRUS: "감귤류", COCONUT: "코코넛", DAIRY: "유제품", EGG: "계란", MINT: "민트", CINNAMON: "계피", WHEAT: "밀" };
 const RANK: Record<Verification, number> = { CHECKED: 0, PARTIAL: 1, COMPOSITION: 2, UNCHECKED: 3 };
 const FIZZ = ["SODA", "TONIC", "GINGER_ALE", "GINGER_BEER", "COLA", "CIDER", "GRAPEFRUIT_SODA"];
 const PLAIN = new Set(["SODA", "TONIC"]);

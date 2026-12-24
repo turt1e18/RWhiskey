@@ -12,4 +12,6 @@ test("못 먹는 것이 든 안주만 빼고, 문장은 통째로 본다", () =>
   assert.equal(safePairing("새우 요리, 라임 곁들인 안주", ["새우", ""]), "라임 곁들인 안주");
   assert.equal(safePairing("치즈와 함께, 천천히 드세요.", ["유제품"]), "");
   assert.equal(safePairing(null, ["견과류"]), "");
+  assert.equal(safePairing("튀김, 치즈", ["밀"]), "치즈");
+  assert.equal(safePairing("튀김, 치즈", ["메밀"]), "튀김, 치즈");
 });

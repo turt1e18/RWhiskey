@@ -46,7 +46,7 @@ test("못 먹는 것: 성분 표시나 이름에 있으면 선택 재료라도 �
   assert.deepEqual(left(["견과류"]), [2, 3, 4]);
   assert.deepEqual(left(["계란 흰자", "고수"]), [1, 4]);
   assert.deepEqual(withoutDisliked(bar, ["견과류", "계란 흰자"]).oneMore.map(g => [g.name, g.recipes.map(r => r.id)]), [["진", [4]]]);
-  assert.deepEqual(Object.keys(DISLIKES), ["민트", "오이", "계란 흰자", "시나몬", "고수", "올리브", "견과류", "유제품", "코코넛"]);
+  assert.deepEqual(Object.keys(DISLIKES), ["민트", "오이", "계란 흰자", "시나몬", "고수", "올리브", "견과류", "유제품", "코코넛", "밀"]);
 });
 
 test("추천 가능한 수는 하이볼 전용과 비슷한 술로 만드는 잔을 빼고 알코올 선택에 맞춘다", () => {
@@ -61,4 +61,5 @@ test("알레르기 표시는 술 표시를 빼고 선택 재료까지 모은다"
   const ing = (allergenTags: string[], optional = false) => ({ id: 1, name: "x", amountText: "1", optional, allergenTags });
   assert.deepEqual(allergens(recipe(1, [], { ingredients: [ing(["ALCOHOL", "NUT"]), ing(["EGG"], true), ing(["NUT"])] })), ["견과류", "계란"]);
   assert.deepEqual(allergens(recipe(1, [], { ingredients: [ing(["ALCOHOL"])] })), []);
+  assert.deepEqual(allergens(recipe(1, [], { ingredients: [ing(["ALCOHOL", "WHEAT", "UNVERIFIED"])] })), ["밀", "성분 미확인"]);
 });
