@@ -1,9 +1,8 @@
 "use client";
-import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ApiResponseError } from "@/api/apiClient";
 import { homebarApi } from "@/api/homebarApi";
-import { PaperPage } from "@/components/PaperPage";
 import WhiskeyLoader from "@/components/WhiskeyLoader";
 import AfterScreen from "@/app/cocktail/_components/After";
 import { cocktailLoadingMessages } from "@/app/cocktail/_components/cocktailLoadingMessages";
@@ -13,10 +12,11 @@ import { rememberPath } from "@/lib/loginRedirect";
 import { DAILY_LIMIT_MESSAGE, isLoginRequiredError, recommendationErrorMessage } from "@/lib/userFacingError";
 import { useAuthStore } from "@/store/authStore";
 import type { CocktailDataInterface } from "@/type/CocktailDataInterface";
-import { byTaste, DISLIKES, itemCount, loadDislikes, loadPick, recommendableCount, storeDislikes, storePick, TASTES, withoutDisliked, type BarRecipe, type Bottle, type HomeBar, type Taste } from "@/lib/homebar/homebar";
+import { byTaste, DISLIKES, gainOf, ghosts, loadDislikes, loadPick, recommendableCount, storeDislikes, storePick, TASTES, withoutDisliked, type BarRecipe, type Bottle, type Ghost, type HomeBar, type Taste } from "@/lib/homebar/homebar";
 import { canGoBack } from "@/lib/navHistory";
-import IngredientPicker, { chip } from "./_components/IngredientPicker";
+import IngredientPicker from "./_components/IngredientPicker";
 import RecipeCard from "./_components/RecipeCard";
+import { Check, Shelf, SLOTS, type ShelfItem } from "./_components/Shelf";
 
 const FIRST = 6;
 type Items = { owned: number[]; bottles: Bottle[] };
@@ -25,17 +25,31 @@ type SaveError = "failed" | "auth" | "invalid" | "offline";
 const saveErrorOf = (e: unknown): SaveError => isLoginRequiredError(e) ? "auth"
   : e instanceof ApiResponseError && e.status === 400 ? "invalid"
   : typeof navigator !== "undefined" && !navigator.onLine ? "offline" : "failed";
+/** 처음 받을 때만 술을 앞에 모은다. 그 뒤로는 놓은 순서를 지켜 병이 움직이지 않게 한다. */
+const itemsOf = (r: HomeBar): Items => {
+  const liquor = new Set(r.ingredients.filter(i => i.category === "SPIRIT" || i.category === "LIQUEUR").map(i => i.id));
+  return { owned: [...r.owned].sort((a, b) => Number(liquor.has(b)) - Number(liquor.has(a))), bottles: r.bottles };
+};
 /** 추천 결과는 주소가 다른 화면이라 브라우저 뒤로·앞으로가 홈바와 결과 사이를 오간다. */
 const PICK_URL = "/homebar?pick";
 const atPick = () => window.location.pathname === "/homebar" && new URLSearchParams(window.location.search).has("pick");
 const LoginAgain = () => <Link href="/login" onClick={() => rememberPath("/homebar")} className="font-semibold underline">다시 로그인</Link>;
 
+const LINK = "min-h-11 text-sm underline underline-offset-4";
+const NOTE = "text-[13px] text-[#bda98c]";
+/** 채운 버튼은 화면에서 지금 할 일 하나에만 쓴다. */
+const FILLED = "min-h-12 w-full bg-[#f3eadb] text-[15px] font-bold text-[#17100c] disabled:opacity-50";
+
+/** 칵테일을 먼저 적고 하이볼은 나눠 적는다. */
 function Cards({ recipes, more }: { recipes: BarRecipe[]; more: (left: number) => string }) {
   const [all, setAll] = useState(false);
+  const sorted = [...recipes].sort((a, b) => Number(a.highball) - Number(b.highball));
+  const shown = all ? sorted : sorted.slice(0, FIRST);
   return <>
-    <ul className="flex flex-col gap-2">{(all ? recipes : recipes.slice(0, FIRST)).map(r => <RecipeCard key={r.id} recipe={r} />)}</ul>
-    {!all && recipes.length > FIRST && <button type="button" onClick={() => setAll(true)}
-      className="-mt-2 min-h-11 w-full rounded-sm border border-[#4a3728]/40 text-sm font-semibold">{more(recipes.length - FIRST)}</button>}
+    {[false, true].map(highball => { const part = shown.filter(r => r.highball === highball); return part.length > 0 && <Fragment key={String(highball)}>
+      <h3 className="mt-5 text-sm font-bold text-[#bda98c]">{highball ? "하이볼" : "칵테일"}</h3>
+      <ul>{part.map(r => <RecipeCard key={r.id} recipe={r} />)}</ul></Fragment>; })}
+    {!all && recipes.length > FIRST && <button type="button" onClick={() => setAll(true)} className={`${LINK} mt-1`}>{more(recipes.length - FIRST)}</button>}
   </>;
 }
 
@@ -49,8 +63,12 @@ export default function HomeBarPage() {
   const [saving, setSaving] = useState(false);
   const [picking, setPicking] = useState(false);
   const [taste, setTaste] = useState<Taste>("ANY");
-  const [showAllMore, setShowAllMore] = useState(false);
+  const [wholeShelf, setWholeShelf] = useState(false);
+  // 눌러서 고른 병, 또는 종류를 물어볼 흐린 병.
+  const [selected, setSelected] = useState<string | null>(null);
+  const [talk, setTalk] = useState(false);
   const [dislikes, setDislikesState] = useState<string[]>([]);
+  const [choosing, setChoosing] = useState(false);
   const [mood, setMood] = useState("");
   const [asking, setAsking] = useState(false);
   const [askError, setAskError] = useState<{ message: string; auth: boolean } | null>(null);
@@ -59,14 +77,15 @@ export default function HomeBarPage() {
   const [seen, setSeen] = useState<number[]>([]);
   const [pickView, setPickView] = useState(false);
   const [undo, setUndo] = useState<{ name: string; restore: () => void } | null>(null);
-  const chips = useRef<HTMLUListElement>(null);
+  const [added, setAdded] = useState<{ id: number; name: string; gain: BarRecipe[] } | null>(null);
+  const ghostOrder = useRef<string[]>([]);
   const latest = useRef<Items>({ owned: [], bottles: [] });
   const dirty = useRef(false);
   const busy = useRef(false);
 
   const load = useCallback(() => {
     setError(null);
-    homebarApi.get().then(r => { latest.current = { owned: r.owned, bottles: r.bottles }; setItems(latest.current); setBar(r); setPicking(!itemCount(r)); })
+    homebarApi.get().then(r => { latest.current = itemsOf(r); setItems(latest.current); setBar(r); })
       .catch(e => setError(isLoginRequiredError(e) ? "auth" : "failed"));
   }, []);
   useEffect(() => { if (isAuthenticated) load(); }, [isAuthenticated, load]);
@@ -78,14 +97,14 @@ export default function HomeBarPage() {
     const last = loadPick(uid);
     if (!last) { window.history.replaceState(null, "", "/homebar"); return; }
     setPicked({ data: Promise.resolve(last.data), id: last.data.cocktailId ?? null, dislikes: last.dislikes });
-    setSeen(last.seen); setMood(last.mood); setPickView(true);
+    setSeen(last.seen); setMood(last.mood); setTalk(true); setPickView(true);
   }, [uid]);
   const setDislikes = (next: string[]) => { setDislikesState(next); if (uid != null) storeDislikes(uid, next); };
 
   // 추천을 받다가 로그인하러 다녀온 경우 적어 둔 기분과 못 먹는 것을 되돌린다.
   useEffect(() => {
     const request = takeCocktailDraft(HOMEBAR_KEY)?.request;
-    if (request) { setMood(request.currentMood); setDislikesState(request.dislikes); }
+    if (request) { setMood(request.currentMood); setTalk(true); setDislikesState(request.dislikes); }
   }, []);
   useEffect(() => {
     const sync = () => setPickView(atPick());
@@ -136,7 +155,7 @@ export default function HomeBarPage() {
     // 다른 탭·기기에서 바꾼 것을 덮어쓰지 않도록, 이 탭으로 돌아왔을 때 저장할 것이 없으면 최신 상태를 받는다.
     const back = () => {
       if (document.visibilityState !== "visible" || dirty.current || busy.current) return;
-      homebarApi.get().then(r => { if (dirty.current || busy.current) return; latest.current = { owned: r.owned, bottles: r.bottles }; setItems(latest.current); setBar(r); }).catch(() => {});
+      homebarApi.get().then(r => { if (dirty.current || busy.current) return; latest.current = itemsOf(r); setItems(latest.current); setBar(r); }).catch(() => {});
     };
     window.addEventListener("online", online); window.addEventListener("beforeunload", leave); document.addEventListener("visibilitychange", back);
     return () => {
@@ -153,22 +172,27 @@ export default function HomeBarPage() {
     void save();
   };
   const toggle = (id: number) => {
-    setUndo(null);
+    setUndo(null); setAdded(null); setSelected(null);
     const now = latest.current.owned;
     change({ owned: now.includes(id) ? now.filter(x => x !== id) : [...now, id] });
   };
-  /** 칩을 뺀 뒤 되돌릴 수 있게 하고, 키보드 초점은 그 자리의 다음 칩으로 옮긴다. */
-  const focusChip = (find: (all: HTMLButtonElement[]) => HTMLButtonElement | undefined) => requestAnimationFrame(() =>
-    (find([...chips.current?.querySelectorAll("button") ?? []]) ?? document.getElementById("homebar-items"))?.focus({ preventScroll: true }));
+  const focusShelf = (find: (all: HTMLButtonElement[]) => HTMLButtonElement | undefined) => requestAnimationFrame(() =>
+    (find([...document.querySelectorAll<HTMLButtonElement>("#homebar-items ul button[data-owned]")]) ?? document.getElementById("homebar-items"))?.focus({ preventScroll: true }));
+  const focusNamed = (name: string) => focusShelf(all => all.find(b => b.getAttribute("aria-label") === name));
+  const add = (id: number, name: string) => { const gain = safe ? gainOf(safe, id) : []; toggle(id); setAdded({ id, name, gain }); focusNamed(name); };
+  /** 병을 뺀 뒤 되돌릴 수 있게 하고, 키보드 초점은 그 자리의 다음 병으로 옮긴다. */
   const remove = (name: string, at: number, next: Partial<Items>, back: () => Partial<Items>) => {
-    change(next);
-    // 마지막 재료를 빼면 다시 고를 수 있게 재료 칸을 연다.
-    if (!latest.current.owned.length && !latest.current.bottles.length) setPicking(true);
-    setUndo({ name, restore: () => { change(back()); setUndo(null); focusChip(all => all.find(b => b.getAttribute("aria-label") === `${name} 빼기`)); } });
-    focusChip(all => all[Math.min(at, all.length - 1)]);
+    change(next); setAdded(null); setSelected(null);
+    setUndo({ name, restore: () => { change(back()); setUndo(null); focusNamed(name); } });
+    focusShelf(all => all[Math.min(at, all.length - 1)]);
   };
-  const removeIngredient = (id: number, name: string, at: number) => remove(name, at, { owned: latest.current.owned.filter(x => x !== id) },
-    () => ({ owned: [...latest.current.owned.filter(x => x !== id), id] }));
+  const removeIngredient = (id: number, name: string, at: number) => {
+    const place = latest.current.owned.indexOf(id);
+    remove(name, at, { owned: latest.current.owned.filter(x => x !== id) }, () => {
+      const rest = latest.current.owned.filter(x => x !== id);
+      return { owned: [...rest.slice(0, place), id, ...rest.slice(place)] };
+    });
+  };
   const removeBottle = (bottle: Bottle, at: number) => {
     const place = latest.current.bottles.findIndex(b => b.name === bottle.name);
     remove(bottle.name, at, { bottles: latest.current.bottles.filter(b => b.name !== bottle.name) }, () => {
@@ -184,7 +208,7 @@ export default function HomeBarPage() {
   const oneMore = safe?.oneMore ?? [];
   const removed = (bar?.ready.length ?? 0) - makeable.length;
   const total = owned.length + bottles.length;
-  const label = !total ? "재료를 고르면 만들 수 있는 잔이 여기에 나와요" : ready.length ? `지금 ${ready.length}잔 만들 수 있어요`
+  const label = !total ? "병을 놓으면 만들 수 있는 잔이 여기에 나와요" : ready.length ? `지금 ${ready.length}잔 만들 수 있어요`
     : similar.length ? `비슷한 술로 ${similar.length}잔 만들 수 있어요`
     : oneMore.length ? "재료 하나만 더 있으면 만들 수 있어요"
     : dislikes.length ? "못 먹는 것을 빼면 만들 수 있는 것이 없어요" : "아직 만들 수 있는 것이 없어요. 재료를 더 골라 보세요";
@@ -221,15 +245,18 @@ export default function HomeBarPage() {
     if (!atPick()) return;
     if (canGoBack()) window.history.back(); else window.history.replaceState(null, "", "/homebar");
   };
-  // 다 고르면 바뀐 결과로, 고치기를 열면 재료 칸으로 옮겨 준다.
-  const openPicker = (open: boolean) => {
-    setPicking(open);
-    requestAnimationFrame(() => {
-      const target = document.getElementById(open ? "homebar-items" : "homebar-results");
-      target?.focus({ preventScroll: true });
-      target?.scrollIntoView({ block: "start" });
-    });
-  };
+  const goTo = (id: string) => requestAnimationFrame(() => {
+    const target = document.getElementById(id);
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: "start" });
+  });
+  // 다 고르면 바뀐 결과로, 전체 재료를 열면 그 목록으로 옮겨 준다.
+  const openPicker = (open: boolean) => { setPicking(open); goTo(open ? "homebar-list" : "homebar-results"); };
+
+  const faint = safe ? ghosts(safe, owned, ghostOrder.current) : [];
+  const faintNames = faint.map(g => g.name).join("|");
+  // 놓았다가 취소한 병이 제자리로 돌아오도록 한 번 보인 순서는 계속 기억한다.
+  useEffect(() => { ghostOrder.current = [...new Set([...ghostOrder.current, ...faintNames.split("|")])]; }, [faintNames]);
 
   const loader = <div className="flex min-h-[60vh] items-center justify-center"><WhiskeyLoader messages={cocktailLoadingMessages} /></div>;
   if (showPick) return (
@@ -241,104 +268,128 @@ export default function HomeBarPage() {
     </div>
   );
 
-  const kindName = (id: number | null) => bar?.ingredients.find(i => i.id === id)?.name;
-  const removeChip = "inline-flex min-h-11 items-center gap-2 rounded-full border border-[#2d2017] bg-[#2d2017] pl-4 pr-3 text-[13px] font-semibold text-[#f5efe6]";
-  // 가진 것과 설정은 맨 위 한 상자에서 한눈에 보고, 결과는 그 아래에 둔다.
-  const mine = bar && <section id="homebar-items" tabIndex={-1} aria-label="내 재료와 설정" className="scroll-mt-4 rounded-sm border border-[#4a3728]/40 bg-white/40 p-3 outline-none sm:p-4">
-    <h2 className="font-serif text-lg font-bold">{total ? `가진 재료 ${total}개` : "집에 있는 술부터 눌러 주세요"}</h2>
-    {total > 0 && <ul ref={chips} aria-label="가진 재료" className="mt-2 flex flex-wrap gap-2">
-      {bar.ingredients.filter(i => owned.includes(i.id)).map((i, at) => <li key={i.id}>
-        <button type="button" aria-label={`${i.name} 빼기`} onClick={() => removeIngredient(i.id, i.name, at)} className={removeChip}>{i.name}<span aria-hidden="true">✕</span></button></li>)}
-      {bottles.map((b, at) => <li key={b.name}>
-        <button type="button" aria-label={`${b.name} 빼기`} onClick={() => removeBottle(b, total - bottles.length + at)} className={removeChip}>
-          {b.name}<span className="font-normal opacity-80">({kindName(b.ingredientId) ?? "레시피 없음"})</span><span aria-hidden="true">✕</span></button></li>)}
-    </ul>}
-    {undo && <p className="mt-2 flex flex-wrap items-center gap-x-2 text-sm"><span role="status">{undo.name} 재료를 뺐어요.</span>
-      <button type="button" onClick={undo.restore} className="min-h-11 px-1 font-semibold underline underline-offset-2">되돌리기</button></p>}
-    {total > 0 && !picking && <button type="button" aria-expanded={false} onClick={() => openPicker(true)} className="mt-3 min-h-12 w-full rounded-sm bg-[#2d2017] text-sm font-semibold text-[#f5efe6]">+ 재료 추가</button>}
-    {picking && <div className="mt-3 border-t border-[#4a3728]/25 pt-3">
-      <IngredientPicker all={bar.ingredients} owned={owned} bottles={bottles} onToggle={toggle} onBottles={next => { setUndo(null); change({ bottles: next }); }} />
-      {total > 0 && <div className="sticky bottom-0 -mx-3 mt-3 bg-white/95 px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-2 sm:-mx-4 sm:px-4">
-        <p aria-live="polite" className="mb-1 text-center text-xs text-stone-700">{saveError ? "저장하지 못한 변경이 있어요" : label}</p>
-        <button type="button" aria-expanded onClick={() => openPicker(false)} className="min-h-12 w-full rounded-sm bg-[#2d2017] text-sm font-semibold text-[#f5efe6]">완료 · {total}개 골랐어요</button>
-      </div>}
-    </div>}
-    {saveError && <div role="alert" className="mt-3 text-sm text-red-800">{saveError === "auth"
+  const byId = new Map(bar?.ingredients.map(i => [i.id, i]));
+  const mineAll: (ShelfItem & { ingredientId: number | null; written: boolean; remove: () => void })[] = [
+    ...owned.flatMap(id => byId.get(id) ?? []).map(i => ({ key: `i${i.id}`, name: i.name, category: i.category, ingredientId: i.id, written: false, at: (n: number) => removeIngredient(i.id, i.name, n) })),
+    ...bottles.map(b => ({ key: `b${b.name}`, name: b.name, category: byId.get(b.ingredientId ?? -1)?.category ?? "SPIRIT", ingredientId: b.ingredientId, written: true, at: (n: number) => removeBottle(b, n) })),
+  ].map(({ at, ...i }, n, all) => ({ ...i, ghost: false, pressed: selected === i.key, onClick: () => { setUndo(null); setAdded(null); setSelected(selected === i.key ? null : i.key); }, remove: () => at(wholeShelf ? n : n - Math.max(0, all.length - SLOTS + 2)) }));
+  // 접힌 선반은 늘 열 칸이라, 재료를 더하거나 빼도 아래가 밀리지 않는다. 많으면 마지막에 놓은 것부터 보인다.
+  const folded = mineAll.length > SLOTS - 2 && !wholeShelf;
+  const mineShown = folded ? mineAll.slice(2 - SLOTS) : mineAll;
+  const slots = Math.ceil((mineShown.length + 2) / SLOTS) * SLOTS;
+  const shelf: ShelfItem[] = [...mineShown, ...faint.slice(0, slots - mineShown.length).map((g): ShelfItem => ({
+    key: g.kinds.length === 1 ? `i${g.kinds[0].id}` : `g${g.name}`, name: g.name, category: byId.get(g.kinds[0].id)?.category ?? "SPIRIT", ghost: true, gain: !g.recipes.length ? undefined : g.kinds.length > 1 ? `최대 ${g.recipes.length}잔` : `${g.recipes.length}잔 더`,
+    pressed: selected === `g${g.name}`, onClick: () => { if (g.kinds.length === 1) add(g.kinds[0].id, g.name); else { setUndo(null); setAdded(null); setSelected(`g${g.name}`); } } }))];
+  const held = mineAll.find(i => i.key === selected);
+  const asked: Ghost | undefined = faint.find(g => g.kinds.length > 1 && selected === `g${g.name}`);
+  const uses = held ? ready.filter(r => r.ingredients.some(i => i.id === held.ingredientId)).length : 0;
+  const line = "flex min-h-16 items-center justify-between gap-4 text-sm";
+  const act = `${LINK} min-w-11 shrink-0 text-right font-bold text-[#ffb247]`;
+  // 선반 바로 아래 한 줄: 방금 한 일과 그다음에 할 수 있는 일을 알린다.
+  const below = asked ? <div role="group" aria-label={`가진 ${asked.name} 종류`} className="min-h-16 py-1 text-sm">
+      <p className="pt-1">어떤 {asked.name}인가요?</p>
+      <div className="flex flex-wrap gap-x-5">{asked.kinds.map(k => <button key={k.id} type="button" onClick={() => add(k.id, k.name)} className={`${LINK} min-w-11 text-left`}>{k.name}</button>)}</div>
+    </div>
+    : held ? <div className={line}><p role="status">{held.name}{held.written && ` (${byId.get(held.ingredientId ?? -1)?.name ?? "레시피 없음"})`}{uses > 0 && `, 지금 ${uses}잔에 써요`}</p>
+      <button type="button" aria-label={`${held.name} 빼기`} onClick={held.remove} className={act}>빼기</button></div>
+    : undo ? <div className={line}><p role="status">{undo.name} 재료를 뺐어요.</p><button type="button" onClick={undo.restore} className={act}>되돌리기</button></div>
+    : added ? <div className={line}><p role="status">{saveError ? `${added.name} 재료를 저장하지 못했어요.` : `${added.name} 재료를 놓았어요.${added.gain.length ? ` ${added.gain[0].nameKo}${added.gain.length > 1 ? ` 외 ${added.gain.length - 1}잔` : ""}도 만들 수 있어요.` : ""}`}</p>
+      <button type="button" onClick={() => toggle(added.id)} className={act}>취소</button></div>
+    : <p className={`${line} text-[13px] text-[#bda98c]`}>{total ? "흐린 병이 집에 있으면 눌러 보세요. 적힌 만큼 잔이 늘어요." : "흐린 병 중에 집에 있는 것을 누르면 선반에 놓여요."}</p>;
+  // 위는 선반(내 재료와 설정), 아래는 메뉴(만들 수 있는 잔)다.
+  const mine = bar && <section id="homebar-items" tabIndex={-1} aria-label="내 재료와 설정" className="scroll-mt-4 outline-none">
+    <Shelf items={shelf} />
+    {below}
+    {saveError && <div role="alert" className="mb-2 bg-[#3a1712] px-4 py-2 text-sm">{saveError === "auth"
       ? <p>로그인이 만료돼 마지막 변경을 저장하지 못했어요. <LoginAgain /></p>
       : saveError === "invalid" ? <p>지금은 고를 수 없는 재료가 섞여 있어 저장하지 못했어요. <button type="button" onClick={() => void repair()} className="min-h-11 font-semibold underline">목록 새로 받고 다시 저장</button></p>
       : saveError === "offline" ? <p>인터넷 연결이 끊겨 저장하지 못했어요. 연결되면 자동으로 다시 저장해요. 결과는 저장된 재료 기준이에요.</p>
       : <p>마지막 변경을 저장하지 못했어요. 결과는 저장된 재료 기준이에요. <button type="button" onClick={() => void save()} className="min-h-11 font-semibold underline">다시 시도</button></p>}</div>}
-    {total > 0 && <div className="mt-4 border-t border-[#4a3728]/25 pt-3">
-      <div role="group" aria-label="못 먹는 것" className="flex flex-col gap-2">
-        <p className="text-sm font-bold">못 먹는 것 <span className="font-normal text-stone-700">· {dislikes.length ? `${dislikes.join(", ")} 빼는 중` : "없음"}</span></p>
-        <div className="flex flex-wrap gap-2">{Object.keys(DISLIKES).map(d => { const on = dislikes.includes(d); return (
-          <button key={d} type="button" aria-pressed={on} onClick={() => setDislikes(on ? dislikes.filter(x => x !== d) : [...dislikes, d])} className={chip(on)}>{on ? "✓ " : ""}{d}</button>); })}</div>
+    <div className="flex flex-wrap justify-between gap-x-5">
+      <button type="button" aria-expanded={picking} onClick={() => picking ? setPicking(false) : openPicker(true)} className={LINK}>{picking ? "전체 재료 닫기" : "전체 재료에서 찾기"}</button>
+      {(folded || wholeShelf) && <button type="button" onClick={() => setWholeShelf(!wholeShelf)} className={LINK}>{folded ? `${total}개 모두 보기` : "선반 접기"}</button>}
+    </div>
+    {picking && <section aria-labelledby="homebar-list" className="pb-2 pt-4">
+      <h2 id="homebar-list" tabIndex={-1} className="scroll-mt-4 text-xl font-bold outline-none">전체 재료</h2>
+      <IngredientPicker all={bar.ingredients} owned={owned} bottles={bottles} gain={id => safe ? gainOf(safe, id).length : 0} onToggle={toggle}
+        onBottles={next => { setUndo(null); setAdded(null); setSelected(null); change({ bottles: next }); }} />
+      {total > 0 && <div className="sticky bottom-0 z-10 bg-[#17100c] pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-2">
+        <p aria-live="polite" className="mb-1 text-center text-[13px]">{saveError ? "저장하지 못한 변경이 있어요" : label}</p>
+        <button type="button" onClick={() => openPicker(false)} className={FILLED}>완료, {total}개 골랐어요</button>
+      </div>}
+    </section>}
+    {total > 0 && <div role="group" aria-label="못 먹는 것">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm">못 먹는 것 <span className="text-[#bda98c]">{dislikes.length ? `${dislikes.join(", ")} 빼는 중` : "아직 안 골랐어요"}</span></p>
+        <button type="button" aria-expanded={choosing} onClick={() => setChoosing(!choosing)} className={`${LINK} min-w-11 shrink-0 text-right`}>{choosing ? "접기" : dislikes.length ? "바꾸기" : "고르기"}</button>
       </div>
-      <p className="mt-2 text-xs text-stone-700">고르면 추천과 아래 목록에서 빼고, 이 기기에 기억해 둬요. 재료에 표시된 것만 걸러지니 제품 라벨도 꼭 확인하세요.</p>
+      {choosing && <div className="grid grid-cols-3 gap-x-3">{Object.keys(DISLIKES).map(d => { const on = dislikes.includes(d); return (
+        <Check key={d} label={d} checked={on} onChange={() => setDislikes(on ? dislikes.filter(x => x !== d) : [...dislikes, d])} />); })}</div>}
+      <p className={NOTE}>{choosing && "고르면 추천과 아래 목록에서 빼고, 이 기기에 기억해 둬요. "}재료에 표시된 것만 걸러지니 제품 라벨도 꼭 확인하세요.</p>
     </div>}
   </section>;
   const kind = alcoholic ? "칵테일" : "무알콜 칵테일";
-  // AI 칸은 쓸 수 없을 때도 숨기지 않고 이유를 알려 준다.
-  const why = makeable.length ? `지금 ${ready.length || similar.length}잔 중 AI가 고를 수 있는 것은 ${choices}잔이에요. 2잔부터 골라 드려요.${left ? ` ${left}은 AI가 고르지 않아요.` : ""} 아래 목록에서 바로 보세요.`
-    : `AI가 고를 수 있는 칵테일이 2잔 이상이면, 기분을 참고해 한 잔을 골라 줘요.${oneMore.length ? " 아래 '재료 하나만 더'에서 무엇을 더하면 되는지 볼 수 있어요." : ""}`;
-  const aiCard = total > 0 && <section aria-labelledby="homebar-ai" className="flex flex-col gap-3 rounded-sm border border-[#4a3728]/40 p-3">
-    <h2 id="homebar-ai" tabIndex={-1} className="scroll-mt-4 outline-none font-serif text-lg font-bold">오늘의 한 잔 <span className="text-sm font-normal">(AI 추천)</span></h2>
-    {choices > 1 && <label className="flex flex-col gap-1 text-sm font-bold">오늘 기분은 어때요? (선택)
-      <input value={mood} onChange={e => setMood(e.target.value)} maxLength={100} placeholder="예: 비 와서 좀 쉬고 싶어" className="min-h-11 w-full rounded-sm border border-[#4a3728]/40 bg-white/60 px-3 text-base font-normal" />
-    </label>}
-    <button type="button" disabled={saving || asking || choices < 2 || !fresh} aria-describedby="homebar-ai-note" onClick={() => void ask()} className="btn-stamp min-h-11 font-semibold disabled:opacity-50">{asking ? "고르는 중이에요…" : "AI에게 한 잔 골라 달라기"}</button>
-    <p id="homebar-ai-note" className="text-xs text-stone-700">{choices < 2 ? why : !fresh ? `AI가 고를 수 있는 ${kind} ${choices}잔을 모두 추천해 드렸어요.`
-      : `지금 ${ready.length}잔 중 ${kind} ${choices}잔에서 기분을 참고해 골라요. 추천 1회를 써요.${fresh < choices ? ` 이미 추천한 ${choices - fresh}잔은 빼고 골라요.` : ""}${left ? ` ${left}은 AI가 고르지 않으니 아래 목록에서 보세요.` : ""}`}</p>
-    {choices > 1 && !fresh && <button type="button" onClick={() => setSeen([])} className="btn-stamp self-start text-sm">추천한 잔도 다시 넣기</button>}
-    {picked && <button type="button" onClick={() => { window.history.pushState(null, "", PICK_URL); setPickView(true); }} className="min-h-11 self-start text-sm underline underline-offset-2">방금 추천받은 잔 다시 보기</button>}
-    {askError && <div role="alert" className="text-sm text-red-800"><p>{askError.message}</p>
+  // AI 칸은 쓸 수 없을 때도 숨기지 않고 이유를 한 문단으로 알려 준다.
+  const canAsk = choices > 1;
+  const why = makeable.length ? `지금 ${ready.length || similar.length}잔 중 AI가 고를 수 있는 것은 ${choices}잔이에요. 2잔부터 골라 드려요.${left ? ` ${left}은 AI가 고르지 않아요.` : ""}`
+    : "AI가 고를 수 있는 칵테일이 2잔 이상이면, 기분을 참고해 한 잔을 골라 줘요.";
+  const aiNote = <span id="homebar-ai-note" className={NOTE}>{!canAsk ? why : !fresh ? `AI가 고를 수 있는 ${kind} ${choices}잔을 모두 추천해 드렸어요.`
+    : `AI가 ${kind} ${choices}잔 중에서 기분을 참고해 골라요. 추천 1회를 써요.${fresh < choices ? ` 이미 추천한 ${choices - fresh}잔은 빼고 골라요.` : ""}`}</span>;
+  // 메뉴의 첫 줄이다. 고를 수 없을 때도 숨기지 않고 이유를 적는다.
+  const aiCard = total > 0 && <section aria-label="바텐더에게 맡기기" className="flex flex-col border-b border-[#3a2a1f] pb-3">
+    {canAsk ? <button type="button" id="homebar-ai" aria-expanded={talk} onClick={() => setTalk(!talk)} className="grid scroll-mt-4 grid-cols-[1fr_auto] gap-x-4 pt-3 text-left">
+      <span className="text-[17px] font-bold text-[#ffb247]">바텐더에게 맡기기</span><span className="text-sm underline underline-offset-4">{talk ? "접기" : "부탁하기"}</span>{aiNote}</button>
+      : <div id="homebar-ai" tabIndex={-1} className="scroll-mt-4 pt-3 outline-none"><p className="text-[17px] font-bold">바텐더에게 맡기기</p>{aiNote}</div>}
+    {canAsk && talk && <div className="mt-2 flex flex-col gap-3">
+      <input aria-label="오늘 기분은 어때요? (선택)" value={mood} onChange={e => setMood(e.target.value)} maxLength={100} placeholder="오늘 기분은 어때요? (선택)" className="min-h-11 w-full rounded-none border-b border-[#8d7355] bg-transparent text-base placeholder:text-[#bda98c]" />
+      <button type="button" disabled={saving || asking || !fresh} aria-describedby="homebar-ai-note" onClick={() => void ask()} className={FILLED}>한 잔 부탁해요</button>
+    </div>}
+    {canAsk && !fresh && <button type="button" onClick={() => setSeen([])} className={`${LINK} self-start`}>추천한 잔도 다시 넣기</button>}
+    {askError && <div role="alert" className="mt-2 text-sm text-[#ffb4a2]"><p>{askError.message}</p>
       {askError.auth ? <LoginAgain /> : askError.message === DAILY_LIMIT_MESSAGE && <p>내일 다시 이용할 수 있어요. 아래 목록은 계속 볼 수 있어요.</p>}</div>}
-    {choices > 1 && <Link href="/cocktail" onClick={() => saveCocktailDraft(draft)} className="inline-flex min-h-11 items-center self-start text-sm underline underline-offset-2">맛·도수까지 자세히 고르기</Link>}
+    {(picked || (canAsk && talk)) && <div className="flex flex-wrap gap-x-5">
+      {picked && <button type="button" onClick={() => { window.history.pushState(null, "", PICK_URL); setPickView(true); }} className={LINK}>방금 추천받은 잔 다시 보기</button>}
+      {canAsk && talk && <Link href="/cocktail" onClick={() => saveCocktailDraft(draft)} className={`${LINK} inline-flex items-center`}>맛·도수까지 자세히 고르기</Link>}
+      {canAsk && talk && left && <details className="text-sm open:basis-full"><summary className="flex min-h-11 cursor-pointer list-none items-center underline underline-offset-4 [&::-webkit-details-marker]:hidden">왜 {choices}잔 중에서만 고르나요?</summary><p className={NOTE}>{left}은 AI가 고르지 않아요. 아래 메뉴에서 바로 보세요.</p></details>}
+    </div>}
   </section>;
-  const readyList = ready.length > 0 && <section className="flex flex-col gap-4">
-    <fieldset><legend className="text-sm font-bold">어떤 맛을 먼저 볼까요?</legend>
-      <div className="mt-2 flex flex-wrap gap-2">{(Object.keys(TASTES) as Taste[]).map(t =>
-        <button key={t} type="button" aria-pressed={taste === t} onClick={() => setTaste(t)} className={chip(taste === t)}>{TASTES[t]}</button>)}</div>
-    </fieldset>
-    <Cards recipes={ready} more={n => `${n}잔 더 보기`} />
-  </section>;
-  const similarList = similar.length > 0 && <section className="flex flex-col gap-4">
-    <div>
-      <h2 className="text-sm font-bold">비슷한 술로 만들 수 있는 {similar.length}잔</h2>
-      <p className="text-xs text-stone-700">레시피에 적힌 술 대신 가진 술을 써요. 맛은 조금 다를 수 있어요.</p>
-    </div>
+  const similarList = similar.length > 0 && <section>
+    <h2 className="text-lg font-bold">비슷한 술로 만들 수 있는 {similar.length}잔</h2>
+    <p className={NOTE}>레시피에 적힌 술 대신 가진 술을 써요. 맛은 조금 다를 수 있어요.</p>
     <Cards recipes={similar} more={n => `비슷한 레시피 ${n}개 더 보기`} />
   </section>;
-  const moreList = oneMore.length > 0 && <section>
-    <h2 className="text-sm font-bold">재료 하나만 더 있으면</h2>
-    {(showAllMore ? oneMore : oneMore.slice(0, FIRST)).map(g => <details key={g.name} className="mt-1">
-      <summary className="min-h-11 cursor-pointer py-3 text-sm">{g.name} → {g.recipes.length}잔 더</summary>
-      <ul className="flex flex-col gap-2">{g.recipes.map(r => <RecipeCard key={r.id} recipe={r} />)}</ul>
-    </details>)}
-    {!showAllMore && oneMore.length > FIRST && <button type="button" onClick={() => setShowAllMore(true)} className="min-h-11 text-sm underline underline-offset-2">다른 재료 {oneMore.length - FIRST}가지 더 보기</button>}
-  </section>;
 
-  return (<>
-    <PaperPage title="내 홈바" wide>
-      {error === "auth" && <p role="alert" className="text-sm text-red-800">로그인이 만료됐어요. <LoginAgain /></p>}
-      {error === "failed" && <div role="alert" className="text-sm text-red-800"><p>홈바를 불러오지 못했어요.</p>
-        <button type="button" onClick={load} className="btn-stamp mt-2 font-semibold">다시 시도</button></div>}
-      {!bar && !error && <p role="status" className="text-sm">불러오는 중…</p>}
-      {bar && <div className="flex flex-col gap-6">
-        {mine}
-        {aiCard}
-        <div id="homebar-results" tabIndex={-1} aria-busy={saving} className="flex scroll-mt-4 flex-col gap-6 border-t border-[#4a3728]/30 pt-4 outline-none">
-          <div>
-            <h2 role="status" className="font-serif text-lg font-bold">{label}</h2>
-            {removed > 0 && <p className="text-sm text-stone-700">못 먹는 것이 든 {removed}잔은 뺐어요.</p>}
-          </div>
-          {total > 0 && <>
-            {readyList}{similarList}{moreList}
-            <p className="text-xs text-stone-700">얼음과 물, &lsquo;선택&rsquo; 재료는 없어도 만들 수 있는 것으로 봐요.</p>
-          </>}
+  return (
+    <main className="wood-table-spotlight min-h-screen break-keep px-4 pb-12 pt-4 text-[#f3eadb] sm:pt-8">
+      <div className="mx-auto max-w-2xl">
+        <Link href="/main" className="inline-flex min-h-11 items-center text-sm underline underline-offset-4">메인으로</Link>
+        <div className="mb-4 mt-1 flex flex-wrap items-baseline justify-between gap-x-3">
+          <h1 className="text-2xl font-bold">내 홈바</h1>
+          {bar && <h2 className="text-sm text-[#bda98c]">{total ? `가진 재료 ${total}개` : "집에 있는 술부터 눌러 주세요"}</h2>}
         </div>
-      </div>}
-      <p className="mt-8 border-t border-[#4a3728]/20 pt-3 text-[11px] leading-relaxed text-stone-500">과다한 음주는 건강에 해롭습니다. 임신 중 음주는 태아의 건강을 해칠 수 있습니다. 음주운전은 자신과 다른 사람의 생명을 위태롭게 할 수 있습니다.</p>
-    </PaperPage>
-  </>);
+        {error && <div role="alert" className="text-sm">{error === "auth" ? <p>로그인이 만료됐어요. <LoginAgain /></p>
+          : <><p>홈바를 불러오지 못했어요.</p><button type="button" onClick={load} className={LINK}>다시 시도</button></>}</div>}
+        {!bar && !error && <p role="status" className="text-sm">불러오는 중…</p>}
+        {bar && <>
+          {mine}
+          <div id="homebar-results" tabIndex={-1} aria-busy={saving} className="mt-8 flex scroll-mt-4 flex-col gap-8 outline-none">
+            <div>
+              <div className="flex items-baseline justify-between gap-4">
+                <h2 role="status" className="text-[22px] font-bold leading-snug">{label}</h2>
+                {ready.length > 1 && <select aria-label="어떤 맛을 먼저 볼까요?" value={taste} onChange={e => setTaste(e.target.value as Taste)} className="min-h-11 shrink-0 bg-transparent text-sm [color-scheme:dark]">
+                  {(Object.keys(TASTES) as Taste[]).map(t => <option key={t} value={t} className="bg-[#17100c]">{TASTES[t]}</option>)}</select>}
+              </div>
+              {removed > 0 && <p className={NOTE}>못 먹는 것이 든 {removed}잔은 뺐어요.</p>}
+              {ready.length > 0 && <p className={NOTE}>이름을 누르면 만드는 법이 나와요.</p>}
+              {aiCard}
+              {ready.length > 0 && <Cards recipes={ready} more={n => `${n}잔 더 보기`} />}
+            </div>
+            {similarList}
+            {total > 0 && <p className={NOTE}>얼음과 물, &lsquo;선택&rsquo; 재료는 없어도 만들 수 있는 것으로 봐요.</p>}
+          </div>
+        </>}
+        <p className="mt-8 text-[12px] leading-relaxed text-[#b8a88c]">과다한 음주는 건강에 해롭습니다. 임신 중 음주는 태아의 건강을 해칠 수 있습니다. 음주운전은 자신과 다른 사람의 생명을 위태롭게 할 수 있습니다.</p>
+      </div>
+    </main>
+  );
 }

@@ -13,7 +13,9 @@ export type BarRecipe = {
   /** 비어 있지 않으면 적힌 술 대신 비슷한 술로 만드는 잔이다. */
   swaps: { need: string; use: string }[];
 };
-export type HomeBar = { ingredients: BarOption[]; owned: number[]; bottles: Bottle[]; ready: BarRecipe[]; oneMore: { name: string; recipes: BarRecipe[] }[] };
+/** options는 이 묶음에서 빠진 재료들이고, 하나를 가지면 recipes를 만들 수 있다. */
+export type OneMore = { name: string; options: { id: number; name: string }[]; recipes: BarRecipe[] };
+export type HomeBar = { ingredients: BarOption[]; owned: number[]; bottles: Bottle[]; ready: BarRecipe[]; oneMore: OneMore[] };
 
 export const SECTIONS: { title: string; categories: string[] }[] = [
   { title: "술", categories: ["SPIRIT"] },
@@ -77,14 +79,37 @@ export function storeDislikes(uid: number, dislikes: string[]) {
 /** 못 먹는 것이 든 레시피를 뺀다(선택 재료 포함). AI 후보를 고르는 BE와 같은 기준이다. */
 export function withoutDisliked(bar: HomeBar, dislikes: string[]): HomeBar {
   const safe = (r: BarRecipe) => !r.ingredients.some(i => dislikes.some(d => i.allergenTags.includes(DISLIKES[d]) || i.name.includes(d)));
-  return { ...bar, ready: bar.ready.filter(safe), oneMore: bar.oneMore.map(g => ({ ...g, recipes: g.recipes.filter(safe) })).filter(g => g.recipes.length) };
+  return { ...bar, ready: bar.ready.filter(safe), oneMore: bar.oneMore.flatMap(g => {
+    const recipes = g.recipes.filter(safe);
+    return recipes.length ? { ...g, recipes, options: g.options.filter(o => recipes.some(r => r.ingredients.some(i => i.id === o.id))) } : [];
+  }) };
+}
+
+/** "재료 하나만 더"에서 고르게 할 재료. 종류가 있으면 상표는 묻지 않는다. */
+export function missingKinds(g: OneMore) {
+  const kinds = g.options.filter(o => !BRANDS.has(o.name));
+  return kinds.length ? kinds : g.options;
 }
 
 /** 처음 온 사람에게 먼저 보여 줄, 흔하고 쓰는 레시피가 많은 재료. */
-export const STARTERS: { title: string; names: string[] }[] = [
-  { title: "집에 있는 술", names: ["위스키", "진", "보드카", "화이트 럼", "소주", "데킬라"] },
-  { title: "집에 있는 음료", names: ["소다수", "토닉 워터", "진저 에일", "콜라"] },
-];
+export const STARTERS = ["위스키", "진", "보드카", "화이트 럼", "소주", "소다수", "토닉 워터", "진저 에일", "콜라", "라임 주스"];
+
+/** 선반에 흐리게 놓는 병: 아직 없지만 있으면 잔이 늘어나는 재료. kinds가 여럿이면 눌렀을 때 종류를 묻는다. */
+export type Ghost = { name: string; kinds: { id: number; name: string }[]; recipes: BarRecipe[] };
+/** 잔이 많이 느는 순서로 놓고 모자라면 흔한 재료로 채운다. before에 있던 병은 앞에 두어 누르는 사이 자리가 바뀌지 않게 한다. */
+export function ghosts(bar: HomeBar, owned: number[], before: string[] = []): Ghost[] {
+  const more = bar.oneMore.flatMap((g): Ghost[] => {
+    const kinds = missingKinds(g);
+    // 방금 넣은 재료는 저장된 결과가 오기 전이라도 뺀다.
+    return !kinds.length || kinds.some(k => owned.includes(k.id)) ? [] : kinds.length === 1 ? [{ name: kinds[0].name, kinds, recipes: gainOf(bar, kinds[0].id) }] : [{ name: g.name, kinds, recipes: g.recipes }];
+  });
+  const common = STARTERS.flatMap(n => bar.ingredients.filter(i => i.name === n && !owned.includes(i.id))).map((i): Ghost => ({ name: i.name, kinds: [i], recipes: [] }));
+  const all = [...more, ...common].filter((g, n, list) => list.findIndex(x => x.name === g.name) === n);
+  const place = (g: Ghost) => { const at = before.indexOf(g.name); return at < 0 ? before.length : at; };
+  return all.sort((a, b) => place(a) - place(b));
+}
+/** 그 재료 하나를 더하면 만들 수 있는 잔. */
+export const gainOf = (bar: HomeBar, id: number) => bar.oneMore.flatMap(g => g.recipes.filter(r => g.options.some(o => o.id === id) && r.ingredients.some(i => i.id === id)));
 
 /** 칵테일 추천이 고를 수 있는, 가진 재료 그대로 만드는 칵테일 수. */
 export const recommendableCount = (bar: HomeBar, nonAlcoholic: boolean, seen: number[] = []) =>
